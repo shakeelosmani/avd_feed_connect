@@ -38,3 +38,30 @@ def test_staggered_without_corner_monitor_wedges():
     mons = [("left", True, 0, 0, 1920, 1080),
             ("right", False, 1920, -200, 1920, 1080)]
     assert display.multimon_will_wedge(mons) is True
+
+
+# session_is_wayland(): multimon is X11-only (issue #66); Wayland falls back to primary.
+def test_wayland_detected_from_wayland_display(monkeypatch):
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    monkeypatch.delenv("XDG_SESSION_TYPE", raising=False)
+    assert display.session_is_wayland() is True
+
+
+def test_wayland_detected_from_session_type(monkeypatch):
+    # XWayland: no WAYLAND_DISPLAY in this env, but the login session is Wayland —
+    # still squishes, so still falls back.
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    assert display.session_is_wayland() is True
+
+
+def test_x11_session_is_not_wayland(monkeypatch):
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
+    assert display.session_is_wayland() is False
+
+
+def test_no_display_env_is_not_wayland(monkeypatch):
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.delenv("XDG_SESSION_TYPE", raising=False)
+    assert display.session_is_wayland() is False

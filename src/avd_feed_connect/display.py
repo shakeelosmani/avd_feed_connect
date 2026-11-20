@@ -112,3 +112,25 @@ def multimon_will_wedge_now():
         return multimon_will_wedge(monitor_layout())
     except Exception:
         return False
+
+
+def session_is_wayland():
+    """``True`` when the app is running under a Wayland compositor, where a
+    multi-monitor FreeRDP session renders squished (issue #66).
+
+    FreeRDP's SDL client opens one window per monitor and relies on each window's
+    surface clipping the shared framebuffer to that monitor's slice. The clip is
+    exact on X11, but on Wayland it *scales* the whole desktop into every window
+    instead — both on the native Wayland backend and under XWayland (confirmed by
+    testers). So multimon is X11-only for now, and the caller falls back to the
+    primary display on Wayland.
+
+    Detected from the environment (read before the child's env forces XWayland, so
+    it reflects the real login session). ``False`` on any failure, so a probe error
+    never blocks a connect."""
+    try:
+        if os.environ.get("WAYLAND_DISPLAY"):
+            return True
+        return os.environ.get("XDG_SESSION_TYPE", "").strip().lower() == "wayland"
+    except Exception:
+        return False
