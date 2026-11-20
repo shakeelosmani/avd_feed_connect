@@ -2251,14 +2251,23 @@ class AvdApp(Gtk.Application):
         else:
             setting = self._eff("multimon", res, session)      # "on"/"off"/None
             want_multimon = (setting == "on") if setting else (n_monitors > 1)
-        # The bundled FreeRDP anchors the monitor layout at the top-left monitor, so
-        # a multi-monitor session works for any primary — except a staggered layout
-        # where no monitor sits at the top-left corner, which can't be anchored
-        # without a negative origin the AVD host stalls on. In that rare case connect
-        # on the primary only and say why, rather than hang (see display.py).
-        # AVD_MULTIMON=1 forces the real multi-monitor path regardless.
+        # Multi-monitor is X11-only. On Wayland (native backend or XWayland) the
+        # FreeRDP SDL client renders the whole remote desktop squished into every
+        # per-monitor window instead of each window's own slice (issue #66), so
+        # connect on the primary only and say why. Otherwise the bundled FreeRDP
+        # anchors the layout at the top-left monitor, which works for any primary
+        # except a staggered layout where no monitor sits at the top-left corner
+        # (it can't be anchored without a negative origin the AVD host stalls on) —
+        # that rare case also falls back to the primary rather than hang (display.py).
+        # AVD_MULTIMON=1 forces the real multi-monitor path regardless (testers).
         if want_multimon and not forced_multimon:
-            if display.multimon_will_wedge_now():
+            if display.session_is_wayland():
+                want_multimon = False
+                self._toast(tr("Connected on your primary display only. Multiple "
+                               "monitors aren't supported on Wayland yet — the remote "
+                               "desktop renders squished across the screens. Log in to "
+                               "an X11/Xorg session to use all your monitors."), timeout=14)
+            elif display.multimon_will_wedge_now():
                 want_multimon = False
                 self._toast(tr("Connected on your primary display only. Multi-monitor "
                                "needs one of your displays at the top-left corner of the "
