@@ -7,6 +7,7 @@ last refresh error — lives on :class:`~avd_feed_connect.auth.oauth.OAuthClient
 instead, never here.
 """
 
+import json
 import os
 import shutil
 import sys
@@ -19,6 +20,32 @@ import urllib.parse
 # the login hint (see OAuthClient).
 TENANT = os.environ.get("AVD_TENANT", "organizations")
 CLIENT_ID = "a85cf173-4192-42f8-81fa-777a763e6e2c"  # Microsoft Remote Desktop (public)
+
+HOME = os.path.expanduser("~")
+
+# Data dir: use XDG_DATA_HOME (set to the app's private dir inside Flatpak) so
+# the token cache and generated .rdp files land in a sane, writable place both
+# packaged and unpackaged.
+_DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+OUT = os.path.join(_DATA, "avd-feed-connect", "feed")
+CACHE = os.path.join(_DATA, "avd-feed-connect", "token-cache.json")
+# The GUI's settings.json lives beside the token cache (see gui/storage.py).
+# Read here directly for the saved cloud choice, without importing the storage
+# layer — storage imports this module, so the dependency only goes one way.
+SETTINGS_FILE = os.path.join(os.path.dirname(CACHE), "settings.json")
+
+
+def _saved_cloud():
+    """The cloud saved from the Default settings dialog (``_cloud`` in
+    settings.json, issue #69), or ``None``. Any error (missing or malformed
+    file) yields ``None`` so a bad settings file never blocks startup."""
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            value = json.load(f).get("_cloud")
+        return value.strip().lower() if isinstance(value, str) else None
+    except (OSError, ValueError):
+        return None
+
 
 # Azure "sovereign" clouds each have their own AVD feed host, Entra sign-in
 # authority, and AVD resource URI — and their own set of hosts a bearer token /
@@ -48,10 +75,18 @@ CLOUDS = {
         trusted=(".azure.cn", ".microsoftonline.cn", ".chinacloudapi.cn"),
     ),
 }
-CLOUD = os.environ.get("AVD_CLOUD", "commercial").strip().lower()
+# Which cloud is active. An explicit AVD_CLOUD override wins (the documented
+# env knob, kept for testing and existing flatpak-override setups); otherwise
+# the choice saved from Default settings (issue #69); otherwise commercial.
+# Validated against CLOUDS so a stale/unknown value falls back to commercial
+# rather than crashing. CLOUD_FROM_ENV is true only when a *valid* env override
+# is in force, so the UI can show the picker as locked by the environment.
+_env_cloud = os.environ.get("AVD_CLOUD", "").strip().lower()
+CLOUD = _env_cloud or _saved_cloud() or "commercial"
 if CLOUD not in CLOUDS:
-    print(f"config: unknown AVD_CLOUD={CLOUD!r}; using 'commercial'", file=sys.stderr)
+    print(f"config: unknown cloud {CLOUD!r}; using 'commercial'", file=sys.stderr)
     CLOUD = "commercial"
+CLOUD_FROM_ENV = bool(_env_cloud) and _env_cloud in CLOUDS
 _C = CLOUDS[CLOUD]
 
 SCOPE = f"{_C['resource']} offline_access openid profile"
@@ -138,15 +173,6 @@ def azure_arg(scheme=False):
         return ""   # commercial default: FreeRDP's own Entra + native-client
     parts.append(f"avd-access:{redirect}")
     return ",".join(parts)
-
-HOME = os.path.expanduser("~")
-
-# Data dir: use XDG_DATA_HOME (set to the app's private dir inside Flatpak) so
-# the token cache and generated .rdp files land in a sane, writable place both
-# packaged and unpackaged.
-_DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
-OUT = os.path.join(_DATA, "avd-feed-connect", "feed")
-CACHE = os.path.join(_DATA, "avd-feed-connect", "token-cache.json")
 
 
 def find_sdl_freerdp():

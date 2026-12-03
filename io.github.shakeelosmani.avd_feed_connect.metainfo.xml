@@ -60,6 +60,20 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.14.0" date="2026-12-03">
+      <description>
+        <ul>
+          <li>You can now choose your Azure cloud in Default settings — Commercial,
+          US Government, or China — instead of setting an environment variable.
+          Pick the cloud, restart the app, and sign in; the workspace feed and
+          sign-in both switch to that cloud.</li>
+          <li>On Wayland, connecting across several monitors used to render the
+          whole desktop squished onto each screen. The app now connects on your
+          primary display with a short notice; use an X11/Xorg session for full
+          multi-monitor until the display fix lands.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-11-17">
       <description>
         <ul>

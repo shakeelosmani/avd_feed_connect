@@ -1,15 +1,36 @@
 """Only the Entra login host may be loaded for FreeRDP's "Browse to:" prompt."""
 
 import importlib
+import json
+import os
+import tempfile
 import urllib.parse
 
 import pytest
 
 from avd_feed_connect import config
 
+# Isolated, empty data dir so the saved _cloud setting is controlled by the test
+# rather than read from the developer's real ~/.local/share settings.json. config
+# derives every path from XDG_DATA_HOME at import, exactly as it does in Flatpak.
+_DATADIR = tempfile.mkdtemp(prefix="avd-cfg-test-")
 
-def _config_for(monkeypatch, cloud):
-    """Re-import config with AVD_CLOUD set (endpoints/allowlists derive at import)."""
+
+def _config_for(monkeypatch, cloud, saved=None):
+    """Re-import config with AVD_CLOUD and the saved _cloud setting controlled
+    (endpoints/allowlists derive at import). ``cloud`` is the env override (None
+    unsets it); ``saved`` is written to settings.json (None removes the file)."""
+    monkeypatch.setenv("XDG_DATA_HOME", _DATADIR)
+    settings = os.path.join(_DATADIR, "avd-feed-connect", "settings.json")
+    if saved is None:
+        try:
+            os.remove(settings)
+        except OSError:
+            pass
+    else:
+        os.makedirs(os.path.dirname(settings), exist_ok=True)
+        with open(settings, "w", encoding="utf-8") as f:
+            json.dump({"_cloud": saved}, f)
     if cloud is None:
         monkeypatch.delenv("AVD_CLOUD", raising=False)
     else:
@@ -131,6 +152,54 @@ def test_broker_redirect_is_registered_scheme_for_client(monkeypatch):
     assert _config_for(monkeypatch, "usgov").BROKER_REDIRECT == commercial
 
 
+# --- saved cloud setting (Default settings dialog, issue #69) -------------
+
+def test_saved_cloud_used_when_no_env(monkeypatch):
+    # No AVD_CLOUD override: the choice saved in settings.json is honoured, and
+    # the picker is not shown as env-locked.
+    c = _config_for(monkeypatch, None, saved="usgov")
+    assert c.CLOUD == "usgov"
+    assert c.CLOUD_FROM_ENV is False
+    assert c.DISCOVERY == "https://rdweb.wvd.azure.us/api/arm/feeddiscovery"
+
+
+def test_env_override_wins_over_saved(monkeypatch):
+    # An explicit env override beats the saved setting and locks the picker.
+    c = _config_for(monkeypatch, "usgov", saved="china")
+    assert c.CLOUD == "usgov"
+    assert c.CLOUD_FROM_ENV is True
+
+
+def test_invalid_saved_cloud_falls_back_to_commercial(monkeypatch):
+    c = _config_for(monkeypatch, None, saved="atlantis")
+    assert c.CLOUD == "commercial"
+    assert c.CLOUD_FROM_ENV is False
+
+
+def test_malformed_settings_file_does_not_block_startup(monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", _DATADIR)
+    settings = os.path.join(_DATADIR, "avd-feed-connect", "settings.json")
+    os.makedirs(os.path.dirname(settings), exist_ok=True)
+    with open(settings, "w", encoding="utf-8") as f:
+        f.write("{not valid json")
+    monkeypatch.delenv("AVD_CLOUD", raising=False)
+    c = importlib.reload(config)
+    assert c.CLOUD == "commercial"
+    assert c._saved_cloud() is None
+
+
+def test_cloud_from_env_flag_tracks_valid_override(monkeypatch):
+    assert _config_for(monkeypatch, "usgov").CLOUD_FROM_ENV is True
+    assert _config_for(monkeypatch, "commercial").CLOUD_FROM_ENV is True
+    assert _config_for(monkeypatch, None).CLOUD_FROM_ENV is False
+    # an unknown env value is ignored, so the picker is not locked to it
+    assert _config_for(monkeypatch, "atlantis").CLOUD_FROM_ENV is False
+
+
 def test_reset_config_to_commercial(monkeypatch):
-    # leave the module back on its default so later tests see commercial
-    _config_for(monkeypatch, None)
+    # leave the module back on its real default so later tests see commercial
+    # with the normal data-dir paths (no leftover temp XDG_DATA_HOME).
+    monkeypatch.delenv("AVD_CLOUD", raising=False)
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    importlib.reload(config)
+    assert config.CLOUD == "commercial"
