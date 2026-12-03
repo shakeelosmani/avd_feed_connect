@@ -60,6 +60,14 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.14.1" date="2026-12-03">
+      <description>
+        <ul>
+          <li>Fixes the version number shown in the app, which still read 0.13.0
+          in the 0.14.0 build.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.14.0" date="2026-12-03">
       <description>
         <ul>
