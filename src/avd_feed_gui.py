@@ -2996,6 +2996,36 @@ class AvdApp(Gtk.Application):
                 self._set_language(self._settings["_language"])
             language_dd.connect("notify::selected", change_language)
 
+            # Azure cloud (issue #69): picks the matched feed + Entra endpoints.
+            # App-wide and persisted on change like Language, but the derived
+            # endpoints are read once at startup, so a change takes effect on
+            # the next launch (and needs a fresh sign-in on the new cloud). An
+            # explicit AVD_CLOUD override locks the control.
+            cloud_dd = create(Gtk.DropDown,
+                              model=strings([tr(label) for label in storage.CLOUD_LABELS]))
+            cloud_dd.set_selected(storage.CLOUD_VALUES.index(config.CLOUD)
+                                  if config.CLOUD in storage.CLOUD_VALUES else 0)
+            cloud_dd.set_sensitive(not config.CLOUD_FROM_ENV)
+            box.append(self._form_row(tr("Azure cloud"), cloud_dd))
+            cloud_note = create(Gtk.Label, xalign=0, wrap=True, label=(
+                tr("Locked by the AVD_CLOUD environment override.")
+                if config.CLOUD_FROM_ENV else
+                tr("Sovereign clouds use their own feed and sign-in. Takes effect "
+                   "when you restart the app, and you'll sign in again.")))
+            cloud_note.add_css_class("tile-sub")
+            box.append(cloud_note)
+
+            def change_cloud(dropdown, *_args):
+                chosen = storage.CLOUD_VALUES[dropdown.get_selected()]
+                if chosen == config.CLOUD:
+                    return
+                self._settings["_cloud"] = chosen
+                storage.save_settings(self._settings)
+                self._toast(tr("Cloud set to {cloud}. Restart the app to connect "
+                               "to it — you'll sign in again there.").format(
+                    cloud=tr(storage.CLOUD_LABELS[dropdown.get_selected()])), timeout=14)
+            cloud_dd.connect("notify::selected", change_cloud)
+
         scale_dd = create(Gtk.DropDown, model=strings([tr(label) for label in storage.SCALE_LABELS]))
         sv = cur.get("scale", "auto")
         scale_dd.set_selected(storage.SCALE_VALUES.index(sv) if sv in storage.SCALE_VALUES else 0)

@@ -61,6 +61,15 @@ WORKSPACE_VALUES = ["auto", "on", "off"]
 WORKSPACE_DEFAULT_LABELS = ["Disabled", "Enabled"]
 WORKSPACE_DEFAULT_VALUES = ["off", "on"]
 
+# Azure cloud the feed and Entra sign-in target. Surfaced in Default settings
+# so sovereign-cloud users no longer need the AVD_CLOUD env override (issue #69;
+# the override still wins when set). Values match config.CLOUDS keys. These are
+# the three clouds with a live AVD feed host — the EU "Bleu"/"Delos" sovereign
+# clouds are Entra-only with no published AVD feed, and Azure Germany is retired.
+CLOUD_LABELS = ["Commercial (global)", "US Government (GCC High / DoD)",
+                "China (21Vianet)"]
+CLOUD_VALUES = ["commercial", "usgov", "china"]
+
 # User-Agent presented by the embedded sign-in webview. "auto" leaves
 # WebKitGTK's own UA, which identifies as Linux — some tenants' Conditional
 # Access policies ("require a compliant/Windows device" or "require Microsoft

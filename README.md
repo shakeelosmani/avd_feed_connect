@@ -352,22 +352,27 @@ per-connection sign-in is allowed, which is exactly what the manual
 *doesn't* block the feed, just sign in normally; you don't need this.
 
 **Sovereign clouds (US Gov, China).** By default the app targets the
-**commercial** Azure cloud. On a Microsoft **sovereign** cloud, set `AVD_CLOUD`
-so the workspace feed, the sign-in authority, and the connection-time token all
-target that cloud's endpoints as one matched set:
+**commercial** Azure cloud. On a Microsoft **sovereign** cloud, pick the cloud
+in **Default settings → Azure cloud** so the workspace feed, the sign-in
+authority, and the connection-time token all target that cloud's endpoints as
+one matched set. The choice applies when you restart the app (and you sign in
+again on the new cloud). The three clouds with a live AVD feed are:
 
-- `AVD_CLOUD=usgov` — Azure Government (US Gov; GCC High and DoD share these
-  endpoints: feed `rdweb.wvd.azure.us`, Entra `login.microsoftonline.us`)
-- `AVD_CLOUD=china` — Azure China, operated by 21Vianet (feed
-  `rdweb.wvd.azure.cn`, Entra `login.partner.microsoftonline.cn`)
-- `AVD_CLOUD=commercial` — the default; no need to set it
+- **US Government** — Azure Government (GCC High and DoD share these endpoints:
+  feed `rdweb.wvd.azure.us`, Entra `login.microsoftonline.us`)
+- **China (21Vianet)** — Azure China (feed `rdweb.wvd.azure.cn`, Entra
+  `login.partner.microsoftonline.cn`)
+- **Commercial (global)** — the default
 
-Set it like the other variables: `flatpak override --user
---env=AVD_CLOUD=usgov io.github.shakeelosmani.avd_feed_connect`, or export it
-before launching. It is one choice for the whole app. (The public Remote Desktop
-client's sign-in redirect stays on its registered commercial host even on a
-sovereign cloud — that is expected, and is the combination that actually
-connects a Gov AVD from Linux.)
+Prefer the setting. The `AVD_CLOUD` environment variable still works and
+**overrides** the setting when present (`usgov`, `china`, or `commercial`) — set
+it with `flatpak override --user --env=AVD_CLOUD=usgov
+io.github.shakeelosmani.avd_feed_connect`, or export it before launching. When
+the override is set the in-app picker shows the active cloud and is locked. It
+is one choice for the whole app. (The public Remote Desktop client's sign-in
+redirect stays on its registered commercial host even on a sovereign cloud —
+that is expected, and is the combination that actually connects a Gov AVD from
+Linux.)
 
 **Signing in with a smart card / CAC / PIV (certificate-based auth).** The
 built-in sign-in window is Linux WebKit, which has no PKCS#11 bridge and so
