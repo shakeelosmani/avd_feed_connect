@@ -60,6 +60,17 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.14.2" date="2026-12-08">
+      <description>
+        <ul>
+          <li>Multi-monitor can now be turned back on under Wayland: setting
+          Default settings → Multi-monitor → On bypasses the single-display
+          fallback, for setups where multi-monitor already worked.</li>
+          <li>Packaging: the install step now runs through a Makefile, and the
+          Flathub build was refined.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.14.1" date="2026-12-03">
       <description>
         <ul>

@@ -101,7 +101,7 @@ from avd_feed_connect.auth.tokens import TokenStore  # noqa: E402
 from avd_feed_connect.gui.session import AccountSession  # noqa: E402
 
 APP_NAME = "AVD Feed + Connect Linux"
-APP_VERSION = "0.14.1"
+APP_VERSION = "0.14.2"
 # LOCAL_PROFILE_ID (the synthetic account for user-opened .rdp files, issue #17)
 # is imported from avd_feed_connect.accounts, its single source of truth.
 
@@ -2244,6 +2244,7 @@ class AvdApp(Gtk.Application):
         # not). Falls back to the cached count only when the layout can't be read.
         layout = display.monitor_layout()
         n_monitors = len(layout) if layout else self._n_monitors
+        setting = None
         if forced_multimon:
             want_multimon = True
         elif mm in ("0", "off", "false", "no"):
@@ -2251,23 +2252,30 @@ class AvdApp(Gtk.Application):
         else:
             setting = self._eff("multimon", res, session)      # "on"/"off"/None
             want_multimon = (setting == "on") if setting else (n_monitors > 1)
-        # Multi-monitor is X11-only. On Wayland (native backend or XWayland) the
-        # FreeRDP SDL client renders the whole remote desktop squished into every
-        # per-monitor window instead of each window's own slice (issue #66), so
-        # connect on the primary only and say why. Otherwise the bundled FreeRDP
+        # An explicit opt-in — AVD_MULTIMON=1 or the Multi-monitor "On" setting —
+        # skips the Wayland squish guard below: the user has chosen multi-monitor
+        # knowing how it can look on Wayland. Auto-detection (more than one monitor,
+        # no explicit choice) stays conservative and falls back.
+        multimon_opted_in = forced_multimon or setting == "on"
+        # On Wayland (native backend or XWayland) the FreeRDP SDL client can render
+        # the whole remote desktop squished into every per-monitor window instead of
+        # each window's own slice (issue #66), so auto-detection connects on the
+        # primary only and says how to override. Separately, the bundled FreeRDP
         # anchors the layout at the top-left monitor, which works for any primary
         # except a staggered layout where no monitor sits at the top-left corner
         # (it can't be anchored without a negative origin the AVD host stalls on) —
-        # that rare case also falls back to the primary rather than hang (display.py).
-        # AVD_MULTIMON=1 forces the real multi-monitor path regardless (testers).
-        if want_multimon and not forced_multimon:
-            if display.session_is_wayland():
+        # that rare case falls back to the primary rather than hang (display.py), for
+        # the "On" setting too; AVD_MULTIMON=1 forces past even that (testers).
+        if want_multimon:
+            if display.session_is_wayland() and not multimon_opted_in:
                 want_multimon = False
-                self._toast(tr("Connected on your primary display only. Multiple "
-                               "monitors aren't supported on Wayland yet — the remote "
-                               "desktop renders squished across the screens. Log in to "
-                               "an X11/Xorg session to use all your monitors."), timeout=14)
-            elif display.multimon_will_wedge_now():
+                self._toast(tr("Connected on your primary display only. On Wayland the "
+                               "remote desktop can render squished across multiple monitors "
+                               "(issue #66), so the app uses one display by default. To use "
+                               "all monitors anyway, turn on Default settings → "
+                               "Multi-monitor; for correct scaling, log in to an X11/Xorg "
+                               "session."), timeout=14)
+            elif display.multimon_will_wedge_now() and not forced_multimon:
                 want_multimon = False
                 self._toast(tr("Connected on your primary display only. Multi-monitor "
                                "needs one of your displays at the top-left corner of the "
