@@ -101,7 +101,7 @@ from avd_feed_connect.auth.tokens import TokenStore  # noqa: E402
 from avd_feed_connect.gui.session import AccountSession  # noqa: E402
 
 APP_NAME = "AVD Feed + Connect Linux"
-APP_VERSION = "0.14.2"
+APP_VERSION = "0.14.3"
 # LOCAL_PROFILE_ID (the synthetic account for user-opened .rdp files, issue #17)
 # is imported from avd_feed_connect.accounts, its single source of truth.
 
@@ -3128,15 +3128,46 @@ class AvdApp(Gtk.Application):
                                 xalign=0, wrap=True)
         shortcut_error.add_css_class("error")
         shortcut_box.append(shortcut_error)
-        custom_index = storage.HOTKEY_VALUES.index("custom")
+        hotkey_custom_index = storage.HOTKEY_VALUES.index("custom")
         def validate_shortcuts(*_):
             valid = (any(check.get_active() for check in modifier_checks.values())
                      and all(dd.get_selected() < len(HOTKEY_KEYS) for dd in action_dropdowns.values())
                      and len({dd.get_selected() for dd in action_dropdowns.values()}) == len(action_dropdowns))
             shortcut_error.set_visible(not valid)
-            save.set_sensitive(hk_dd.get_selected() != custom_index or valid)
+            save.set_sensitive(hk_dd.get_selected() != hotkey_custom_index or valid)
+            update_hotkey_note()
+        default_hotkeys = self._settings.get("_default", {}).get("hotkeys", "auto")
+        def describe_shortcut(modifiers, key):
+            # Rendered now, so the modifier names follow the current language.
+            parts = [str(tr(label)) for modifier, label in HOTKEY_MODIFIER_NAMES.items()
+                     if modifier in modifiers]
+            parts.append(key.removeprefix("SDL_SCANCODE_"))
+            return tr("{shortcut} disconnects. All actions share the same modifiers.").format(
+                shortcut=" + ".join(parts))
+        def update_hotkey_note(*_):
+            # The note names the Disconnect shortcut that will actually apply,
+            # so it must follow the dropdown and, for Custom, the live editor.
+            selected = hk_dd.get_selected()
+            mode = storage.HOTKEY_VALUES[selected] if selected < len(storage.HOTKEY_VALUES) else "auto"
+            if mode == "auto" and res and isinstance(default_hotkeys, dict):
+                mode = default_hotkeys  # inherits a custom Default setting
+            elif mode == "auto" and res and default_hotkeys == "off":
+                mode = "off"
+            if mode == "off":
+                text = tr("All keys go to the remote PC. FreeRDP's own shortcuts are turned off.")
+            elif mode == "custom":
+                key_index = action_dropdowns["SDL_Disconnect"].get_selected()
+                key = HOTKEY_KEYS[key_index] if key_index < len(HOTKEY_KEYS) else ""
+                text = describe_shortcut(
+                    [m for m, check in modifier_checks.items() if check.get_active()], key)
+            elif isinstance(mode, dict):
+                text = describe_shortcut(mode.get("modifiers", []),
+                                         mode.get("bindings", {}).get("SDL_Disconnect", ""))
+            else:
+                text = tr("Right Shift + D disconnects. Choose Disabled to send all keys to the remote PC, or Custom to change shortcuts. All actions share the same modifiers.")
+            bind(hotkey_note, "label", text)
         def update_shortcuts(*_):
-            shortcut_box.set_visible(hk_dd.get_selected() == custom_index)
+            shortcut_box.set_visible(hk_dd.get_selected() == hotkey_custom_index)
             validate_shortcuts()
         hk_dd.connect("notify::selected", update_shortcuts)
         for check in modifier_checks.values():
@@ -3180,10 +3211,10 @@ class AvdApp(Gtk.Application):
         share_path_row.append(share_path_entry)
         share_path_row.append(share_browse)
         share_path_form = self._form_row(tr("Folder path"), share_path_row)
-        custom_index = share_values.index("custom") if "custom" in share_values else -1
+        share_custom_index = share_values.index("custom") if "custom" in share_values else -1
 
         def update_share_path(*_):
-            share_path_form.set_visible(share_dd.get_selected() == custom_index)
+            share_path_form.set_visible(share_dd.get_selected() == share_custom_index)
         share_dd.connect("notify::selected", update_share_path)
         update_share_path()
         box.append(share_path_form)
