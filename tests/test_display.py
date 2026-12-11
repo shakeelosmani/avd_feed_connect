@@ -65,3 +65,16 @@ def test_no_display_env_is_not_wayland(monkeypatch):
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     monkeypatch.delenv("XDG_SESSION_TYPE", raising=False)
     assert display.session_is_wayland() is False
+
+
+# sdl_vsync_default(): vsync stalls the XWayland child on a hidden GNOME workspace.
+def test_vsync_off_on_wayland(monkeypatch):
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    assert display.sdl_vsync_default() == "0"
+
+
+def test_vsync_on_on_x11(monkeypatch):
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
+    assert display.sdl_vsync_default() == "1"
