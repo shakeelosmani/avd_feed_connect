@@ -3128,15 +3128,15 @@ class AvdApp(Gtk.Application):
                                 xalign=0, wrap=True)
         shortcut_error.add_css_class("error")
         shortcut_box.append(shortcut_error)
-        custom_index = storage.HOTKEY_VALUES.index("custom")
+        hotkey_custom_index = storage.HOTKEY_VALUES.index("custom")
         def validate_shortcuts(*_):
             valid = (any(check.get_active() for check in modifier_checks.values())
                      and all(dd.get_selected() < len(HOTKEY_KEYS) for dd in action_dropdowns.values())
                      and len({dd.get_selected() for dd in action_dropdowns.values()}) == len(action_dropdowns))
             shortcut_error.set_visible(not valid)
-            save.set_sensitive(hk_dd.get_selected() != custom_index or valid)
+            save.set_sensitive(hk_dd.get_selected() != hotkey_custom_index or valid)
         def update_shortcuts(*_):
-            shortcut_box.set_visible(hk_dd.get_selected() == custom_index)
+            shortcut_box.set_visible(hk_dd.get_selected() == hotkey_custom_index)
             validate_shortcuts()
         hk_dd.connect("notify::selected", update_shortcuts)
         for check in modifier_checks.values():
@@ -3180,10 +3180,10 @@ class AvdApp(Gtk.Application):
         share_path_row.append(share_path_entry)
         share_path_row.append(share_browse)
         share_path_form = self._form_row(tr("Folder path"), share_path_row)
-        custom_index = share_values.index("custom") if "custom" in share_values else -1
+        share_custom_index = share_values.index("custom") if "custom" in share_values else -1
 
         def update_share_path(*_):
-            share_path_form.set_visible(share_dd.get_selected() == custom_index)
+            share_path_form.set_visible(share_dd.get_selected() == share_custom_index)
         share_dd.connect("notify::selected", update_share_path)
         update_share_path()
         box.append(share_path_form)
