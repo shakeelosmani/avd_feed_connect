@@ -3135,6 +3135,37 @@ class AvdApp(Gtk.Application):
                      and len({dd.get_selected() for dd in action_dropdowns.values()}) == len(action_dropdowns))
             shortcut_error.set_visible(not valid)
             save.set_sensitive(hk_dd.get_selected() != hotkey_custom_index or valid)
+            update_hotkey_note()
+        default_hotkeys = self._settings.get("_default", {}).get("hotkeys", "auto")
+        def describe_shortcut(modifiers, key):
+            # Rendered now, so the modifier names follow the current language.
+            parts = [str(tr(label)) for modifier, label in HOTKEY_MODIFIER_NAMES.items()
+                     if modifier in modifiers]
+            parts.append(key.removeprefix("SDL_SCANCODE_"))
+            return tr("{shortcut} disconnects. All actions share the same modifiers.").format(
+                shortcut=" + ".join(parts))
+        def update_hotkey_note(*_):
+            # The note names the Disconnect shortcut that will actually apply,
+            # so it must follow the dropdown and, for Custom, the live editor.
+            selected = hk_dd.get_selected()
+            mode = storage.HOTKEY_VALUES[selected] if selected < len(storage.HOTKEY_VALUES) else "auto"
+            if mode == "auto" and res and isinstance(default_hotkeys, dict):
+                mode = default_hotkeys  # inherits a custom Default setting
+            elif mode == "auto" and res and default_hotkeys == "off":
+                mode = "off"
+            if mode == "off":
+                text = tr("All keys go to the remote PC. FreeRDP's own shortcuts are turned off.")
+            elif mode == "custom":
+                key_index = action_dropdowns["SDL_Disconnect"].get_selected()
+                key = HOTKEY_KEYS[key_index] if key_index < len(HOTKEY_KEYS) else ""
+                text = describe_shortcut(
+                    [m for m, check in modifier_checks.items() if check.get_active()], key)
+            elif isinstance(mode, dict):
+                text = describe_shortcut(mode.get("modifiers", []),
+                                         mode.get("bindings", {}).get("SDL_Disconnect", ""))
+            else:
+                text = tr("Right Shift + D disconnects. Choose Disabled to send all keys to the remote PC, or Custom to change shortcuts. All actions share the same modifiers.")
+            bind(hotkey_note, "label", text)
         def update_shortcuts(*_):
             shortcut_box.set_visible(hk_dd.get_selected() == hotkey_custom_index)
             validate_shortcuts()
