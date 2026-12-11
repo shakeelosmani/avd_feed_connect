@@ -114,6 +114,20 @@ def multimon_will_wedge_now():
         return False
 
 
+def sdl_vsync_default():
+    """Default ``SDL_RENDER_VSYNC`` for the FreeRDP child: ``"1"`` on X11, ``"0"``
+    on a Wayland session.
+
+    Vsync reduces tearing, but the child runs under XWayland on Wayland (#2), and
+    GNOME/Mutter withholds frame callbacks from a window on a workspace you are
+    not looking at. XWayland then paces presents on a slow fallback timer, every
+    vsynced present blocks, and SDL's main thread (which also answers the window
+    manager's ping) falls behind until GNOME shows "Not Responding" after a
+    workspace swipe. X11 desktops (e.g. Cinnamon) don't throttle hidden windows.
+    A user-set ``SDL_RENDER_VSYNC`` still wins (the caller uses setdefault)."""
+    return "0" if session_is_wayland() else "1"
+
+
 def session_is_wayland():
     """``True`` when the app is running under a Wayland compositor, where a
     multi-monitor FreeRDP session renders squished (issue #66).

@@ -101,7 +101,7 @@ from avd_feed_connect.auth.tokens import TokenStore  # noqa: E402
 from avd_feed_connect.gui.session import AccountSession  # noqa: E402
 
 APP_NAME = "AVD Feed + Connect Linux"
-APP_VERSION = "0.14.3"
+APP_VERSION = "0.14.4"
 # LOCAL_PROFILE_ID (the synthetic account for user-opened .rdp files, issue #17)
 # is imported from avd_feed_connect.accounts, its single source of truth.
 
@@ -2141,8 +2141,10 @@ class AvdApp(Gtk.Application):
         # WebKitGTK — the DMABUF/GBM path blanks on some GPUs. Harmless otherwise.
         env["WEBKIT_DISABLE_DMABUF_RENDERER"] = "1"
         # Reduce tearing in the SDL3 client (vsync + double buffer). SDL hints,
-        # ignored where unsupported, so always safe.
-        env.setdefault("SDL_RENDER_VSYNC", "1")
+        # ignored where unsupported, so always safe. Vsync stays off on Wayland:
+        # it stalls the XWayland child while its workspace is hidden
+        # (see display.sdl_vsync_default).
+        env.setdefault("SDL_RENDER_VSYNC", display.sdl_vsync_default())
         env.setdefault("SDL_VIDEO_DOUBLE_BUFFER", "1")
         if config.SDL_LIBS and os.path.isdir(config.SDL_LIBS):
             env["LD_LIBRARY_PATH"] = config.SDL_LIBS + (
