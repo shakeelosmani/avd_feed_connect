@@ -257,6 +257,12 @@ modules:
           # windows land on the wrong monitors (a shorter region on a taller panel
           # leaves a black band).
           - patches/freerdp-0003-sdl-window-to-correct-monitor.patch
+          # Reconnect hang: a focus-in sent while the connection is down ended
+          # the SDL event loop, and the shutdown that followed waited forever
+          # for an RDP thread that an auto reconnect had brought back — the
+          # window froze ("Not Responding"). Focus-in is now best effort and
+          # the stop survives a reconnect. Both bugs are still on FreeRDP master.
+          - patches/freerdp-0004-sdl-stop-sticks-during-reconnect.patch
 
   # ---- Teams call-optimization add-in (freerdp-teams-redir) --------------
   # Unofficial FreeRDP 3 DVC plugin: runs Teams call media on the LOCAL
