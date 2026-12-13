@@ -1,0 +1,137 @@
+SDL3 client: don't hang when the event loop ends during an auto reconnect.
+
+Two problems, both still on FreeRDP master:
+
+1. A focus-in (FOCUS_GAINED / MOUSE_ENTER) that arrives while the connection
+   is down fails to send, and handleEvent turned that into an exception that
+   ended sdl_run. Focus-in is best effort; log and carry on.
+
+2. When sdl_run ends, freerdp_client_stop -> SdlContext::join sets the abort
+   event and joins the RDP thread. If that thread is inside an auto
+   reconnect, the next freerdp_reconnect resets the abort event, the
+   reconnect succeeds and the thread keeps the session running forever. The
+   main thread then waits in join() for good, and the window stops responding.
+   join() now also sets a stop flag that the session loop and the retry
+   dialog check, so the thread exits after the current attempt.
+
+diff --git a/client/SDL/SDL3/dialogs/sdl_dialogs.cpp b/client/SDL/SDL3/dialogs/sdl_dialogs.cpp
+index 7ce1a5461..528897823 100644
+--- a/client/SDL/SDL3/dialogs/sdl_dialogs.cpp
++++ b/client/SDL/SDL3/dialogs/sdl_dialogs.cpp
+@@ -235,6 +235,10 @@ SSIZE_T sdl_retry_dialog(freerdp* instance, const char* what, size_t current,
+ 	WINPR_ASSERT(what);
+ 
+ 	auto sdl = get_context(instance->context);
++	/* The client is shutting down: do not start another reconnect attempt. */
++	if (sdl->stopRequested())
++		return -1;
++
+ 	auto settings = instance->context->settings;
+ 	const BOOL enabled = freerdp_settings_get_bool(settings, FreeRDP_AutoReconnectionEnabled);
+ 	const size_t delay = freerdp_settings_get_uint32(settings, FreeRDP_TcpConnectTimeout);
+diff --git a/client/SDL/SDL3/sdl_context.cpp b/client/SDL/SDL3/sdl_context.cpp
+index 765154244..554bfa155 100644
+--- a/client/SDL/SDL3/sdl_context.cpp
++++ b/client/SDL/SDL3/sdl_context.cpp
+@@ -103,6 +103,13 @@ int SdlContext::join()
+ {
+ 	/* We do not want to use freerdp_abort_connect_context here.
+ 	 * It would change the exit code and we do not want that. */
++
++	/* The SDL loop has ended, so the session must end too. An auto reconnect
++	 * that is in progress resets the abort event set below, and the RDP thread
++	 * would then keep the session running with no one left to join it. Flag
++	 * the stop so the thread loop and the reconnect retries both give up. */
++	_stopRequested = true;
++
+ 	HANDLE event = freerdp_abort_event(context());
+ 	if (!SetEvent(event))
+ 		return -1;
+@@ -677,7 +684,7 @@ int SdlContext::sdl_client_thread_run(std::string& error_msg)
+ 	WINPR_ASSERT(instance);
+ 
+ 	int exit_code = sdl::error::SUCCESS;
+-	while (!freerdp_shall_disconnect_context(context()))
++	while (!_stopRequested && !freerdp_shall_disconnect_context(context()))
+ 	{
+ 		HANDLE handles[MAXIMUM_WAIT_OBJECTS] = {};
+ 		/*
+@@ -1772,6 +1779,11 @@ bool SdlContext::isConnected() const
+ 	return _connected;
+ }
+ 
++bool SdlContext::stopRequested() const
++{
++	return _stopRequested;
++}
++
+ rdpContext* SdlContext::context() const
+ {
+ 	WINPR_ASSERT(_context);
+diff --git a/client/SDL/SDL3/sdl_context.hpp b/client/SDL/SDL3/sdl_context.hpp
+index 6674ed2f0..e715c6ce3 100644
+--- a/client/SDL/SDL3/sdl_context.hpp
++++ b/client/SDL/SDL3/sdl_context.hpp
+@@ -63,6 +63,7 @@ class SdlContext
+ 
+ 	void setConnected(bool val);
+ 	[[nodiscard]] bool isConnected() const;
++	[[nodiscard]] bool stopRequested() const;
+ 	void cleanup();
+ 
+ 	[[nodiscard]] bool resizeable() const;
+@@ -224,6 +225,7 @@ class SdlContext
+ 	bool _grabKeyboard = false;
+ 	int _exitCode = -1;
+ 	std::atomic<bool> _rdpThreadRunning = false;
++	std::atomic<bool> _stopRequested = false;
+ 	SDL_PixelFormat _sdlPixelFormat = SDL_PIXELFORMAT_UNKNOWN;
+ 
+ 	CriticalSection _critical;
+diff --git a/client/SDL/SDL3/sdl_disp.cpp b/client/SDL/SDL3/sdl_disp.cpp
+index f7fc738b1..7eb686271 100644
+--- a/client/SDL/SDL3/sdl_disp.cpp
++++ b/client/SDL/SDL3/sdl_disp.cpp
+@@ -368,6 +368,18 @@ bool sdlDispContext::handleEvent(const SDL_DisplayEvent& ev)
+ 	}
+ }
+ 
++/* Tell the server the window has focus. This is best effort: while the
++ * connection is down (for example during an auto reconnect) the input cannot
++ * be sent, and treating that as fatal would end the SDL event loop while the
++ * RDP thread reconnects, leaving a window that no longer responds. */
++bool sdlDispContext::focusIn()
++{
++	WINPR_ASSERT(_sdl);
++	if (!_sdl->getInputChannelContext().keyboard_focus_in())
++		WLog_WARN(TAG, "could not send focus in to the server, ignoring");
++	return true;
++}
++
+ bool sdlDispContext::handleEvent(const SDL_WindowEvent& ev)
+ {
+ 	auto window = _sdl->getWindowForId(ev.windowID);
+@@ -407,9 +419,9 @@ bool sdlDispContext::handleEvent(const SDL_WindowEvent& ev)
+ 			WINPR_ASSERT(_sdl);
+ 			if (!_sdl->getInputChannelContext().keyboard_grab(ev.windowID, true))
+ 				return false;
+-			return _sdl->getInputChannelContext().keyboard_focus_in();
++			return focusIn();
+ 		case SDL_EVENT_WINDOW_FOCUS_GAINED:
+-			return _sdl->getInputChannelContext().keyboard_focus_in();
++			return focusIn();
+ 
+ 		default:
+ 			return true;
+diff --git a/client/SDL/SDL3/sdl_disp.hpp b/client/SDL/SDL3/sdl_disp.hpp
+index 8dd12f64c..a8506a895 100644
+--- a/client/SDL/SDL3/sdl_disp.hpp
++++ b/client/SDL/SDL3/sdl_disp.hpp
+@@ -58,6 +58,7 @@ class sdlDispContext
+ 	[[nodiscard]] bool addTimer();
+ 
+ 	[[nodiscard]] bool updateMonitor(SDL_WindowID id);
++	[[nodiscard]] bool focusIn();
+ 	[[nodiscard]] bool updateMonitors(SDL_EventType type, SDL_DisplayID displayID);
+ 
+ 	[[nodiscard]] static UINT DisplayControlCaps(DispClientContext* disp, UINT32 maxNumMonitors,
