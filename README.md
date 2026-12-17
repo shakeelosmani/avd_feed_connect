@@ -439,6 +439,7 @@ accepts works; these are the ones people reach for most:
 | `/gfx` | Force the GFX (RemoteFX/H.264) graphics pipeline — smoother video on capable host pools. |
 | `/network:auto` | Let FreeRDP auto-detect the link and tune codecs/latency for it. |
 | `-themes` / `-wallpaper` | Drop remote desktop themes / wallpaper to save bandwidth on slow links. |
+| `/usb:id,dev:<vid>:<pid>` | Redirect one USB device by vendor:product ID (from `lsusb`); needs local read-write access to that device node. See FreeRDP's [Command-Line Interface](https://github.com/FreeRDP/FreeRDP/wiki/CommandLineInterface) wiki for the full syntax. |
 
 Flags set here take precedence over the app's automatic choices, and
 `AVD_EXTRA_ARGS` (below) is appended after them for scripting.
