@@ -60,6 +60,17 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.14.6" date="2026-12-17">
+      <description>
+        <ul>
+          <li>Fixes reconnecting after a connection drop in sessions that have
+          been open for more than about an hour.</li>
+          <li>Moving the mouse or typing while the connection is down no longer
+          ends the session.</li>
+          <li>Waits longer for a slow remote PC to start the desktop.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.14.5" date="2026-12-12">
       <description>
         <ul>
