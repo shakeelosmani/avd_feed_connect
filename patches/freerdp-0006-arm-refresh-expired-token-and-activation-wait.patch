@@ -1,0 +1,102 @@
+core: make reconnects and slow session hosts work with the ARM gateway.
+
+1. The gateway access token is kept in GatewayHttpExtAuthBearer and reused for
+   every reconnect. Once it expires the gateway answers 401 to each retry. On a
+   401 for a kept token, drop it and try once more with a new one.
+
+2. Waiting for activation used TcpAckTimeout (9s), too short for a busy host.
+   Wait at least 30s. TcpAckTimeout is left alone because it is also the TCP
+   user timeout, which decides how fast a dead connection is noticed. The wait
+   now also ends when the user cancels.
+
+Both are still on FreeRDP master.
+
+diff --git a/libfreerdp/core/connection.c b/libfreerdp/core/connection.c
+index 5388c6311..91d106bdf 100644
+--- a/libfreerdp/core/connection.c
++++ b/libfreerdp/core/connection.c
+@@ -236,6 +236,11 @@ static BOOL rdp_client_reset_codecs(rdpContext* context)
+ 	return TRUE;
+ }
+ 
++/* A busy session host can take longer than TcpAckTimeout (9s by default) to start
++ * the desktop. TcpAckTimeout is also the TCP user timeout, so raising it would
++ * delay the detection of a dead connection: use a separate lower limit here. */
++#define ACTIVATION_TIMEOUT_MIN_MS 30000
++
+ static BOOL rdp_client_wait_for_activation(rdpRdp* rdp)
+ {
+ 	BOOL timedout = FALSE;
+@@ -245,10 +250,17 @@ static BOOL rdp_client_wait_for_activation(rdpRdp* rdp)
+ 	WINPR_ASSERT(settings);
+ 
+ 	UINT64 now = GetTickCount64();
+-	UINT64 dueDate = now + freerdp_settings_get_uint32(settings, FreeRDP_TcpAckTimeout);
++	UINT64 dueDate = now + MAX(freerdp_settings_get_uint32(settings, FreeRDP_TcpAckTimeout),
++	                           ACTIVATION_TIMEOUT_MIN_MS);
+ 
+ 	for (; (now < dueDate) && !timedout; now = GetTickCount64())
+ 	{
++		if (freerdp_shall_disconnect_context(rdp->context))
++		{
++			freerdp_set_last_error_if_not(rdp->context, FREERDP_ERROR_CONNECT_CANCELLED);
++			return FALSE;
++		}
++
+ 		HANDLE events[MAXIMUM_WAIT_OBJECTS] = WINPR_C_ARRAY_INIT;
+ 		DWORD wstatus = 0;
+ 		DWORD nevents = freerdp_get_event_handles(rdp->context, events, ARRAYSIZE(events));
+diff --git a/libfreerdp/core/gateway/arm.c b/libfreerdp/core/gateway/arm.c
+index b05d24e08..c39960e7d 100644
+--- a/libfreerdp/core/gateway/arm.c
++++ b/libfreerdp/core/gateway/arm.c
+@@ -65,6 +65,7 @@ struct rdp_arm
+ 	HttpContext* http;
+ 
+ 	UINT32 gateway_retry;
++	BOOL unauthorized; /* the gateway rejected the access token */
+ 	wLog* log;
+ };
+ 
+@@ -1276,6 +1277,7 @@ static BOOL arm_handle_request(rdpArm* arm, BOOL* retry, DWORD timeout)
+ 	}
+ 	else
+ 	{
++		arm->unauthorized = (StatusCode == HTTP_STATUS_DENIED);
+ 		http_response_log_error_status(WLog_Get(TAG), WLOG_ERROR, response);
+ 		goto arm_error;
+ 	}
+@@ -1310,6 +1312,10 @@ BOOL arm_resolve_endpoint(wLog* log, rdpContext* context, DWORD timeout)
+ 		return FALSE;
+ 	}
+ 
++	/* A token kept from an earlier connect may have expired since. */
++	BOOL cachedToken =
++	    freerdp_settings_get_string(context->settings, FreeRDP_GatewayHttpExtAuthBearer) != nullptr;
++
+ 	rdpArm* arm = arm_new(context);
+ 	if (!arm)
+ 		return FALSE;
+@@ -1343,6 +1349,22 @@ BOOL arm_resolve_endpoint(wLog* log, rdpContext* context, DWORD timeout)
+ 		}
+ 		rc = arm_handle_request(arm, &retry, timeout);
+ 
++		if (!rc && arm->unauthorized && cachedToken)
++		{
++			/* Drop the rejected token and try once more with a new one. */
++			WLog_Print(arm->log, WLOG_INFO,
++			           "gateway rejected the cached access token, requesting a new one");
++			cachedToken = FALSE;
++			if (!freerdp_settings_set_string(context->settings, FreeRDP_GatewayHttpExtAuthBearer,
++			                                 nullptr))
++				break;
++
++			arm_free(arm);
++			arm = arm_new(context);
++			if (!arm)
++				return FALSE;
++			rc = arm_handle_request(arm, &retry, timeout);
++		}
+ 	} while (retry && rc);
+ 	arm_free(arm);
+ 	return rc;
