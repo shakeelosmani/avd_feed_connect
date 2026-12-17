@@ -263,6 +263,13 @@ modules:
           # window froze ("Not Responding"). Focus-in is now best effort and
           # the stop survives a reconnect. Both bugs are still on FreeRDP master.
           - patches/freerdp-0004-sdl-stop-sticks-during-reconnect.patch
+          # Moving the mouse or typing while the connection is down ended the
+          # session instead of letting auto reconnect finish.
+          - patches/freerdp-0005-sdl-input-failure-not-fatal.patch
+          # Reconnects reused the first gateway token, so they all failed with
+          # 401 once it expired: get a new one. Also give a slow session host
+          # 30s, not 9s, to start the desktop. Both still on FreeRDP master.
+          - patches/freerdp-0006-arm-refresh-expired-token-and-activation-wait.patch
 
   # ---- Teams call-optimization add-in (freerdp-teams-redir) --------------
   # Unofficial FreeRDP 3 DVC plugin: runs Teams call media on the LOCAL
