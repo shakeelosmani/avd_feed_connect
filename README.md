@@ -236,7 +236,7 @@ override it, the easiest way is right inside the app.
 
 - **Per workspace:** right-click a workspace tile → set its **Display scale**,
   **Monitors** (single / all / automatic), **Server certificate**, **Session
-  authentication**, **Shared folder**, **Client shortcuts**, and any **Advanced
+  authentication**, **Keyboard layout**, **Shared folder**, **Client shortcuts**, and any **Advanced
   flags** — plus, on a **RemoteApp** tile only, **Open RemoteApp as**. These are
   remembered per resource, so a RemoteApp and a full Desktop can differ.
 - **Defaults for everything:** the **Settings (gear) menu → Default settings…** sets the
@@ -286,6 +286,13 @@ intact so AVD can broker the host. It applies to that one RemoteApp tile only, i
 > grant desktop access (or a RAIL-capable client).
 
 (Scripting override: `AVD_REMOTEAPP=desktop`.)
+
+**Keyboard layout (System / a Windows layout).** Announces a remote keyboard to
+the session host for every Desktop and App (`/kbd:layout:…`). **System** (the
+default) lets FreeRDP match your local layout. Change it under **Default
+settings… → Keyboard layout**; it applies on the next *new* session (reconnects
+to an already-open Windows session keep the previous layout). Override with
+`AVD_KBD`.
 
 **Shared folder (off / home / custom).** Redirects a local directory into the
 remote session so it appears under **This PC** as a `\\tsclient\…` drive —
@@ -495,6 +502,7 @@ Both methods write the same setting.
 | `AVD_MULTIMON` | Force multi-monitor on (`1`/`on`) or off (`0`/`off`). Overrides the auto monitor-count detection. |
 | `AVD_REMOTEAPP` | `desktop` opens **every** RemoteApp tile as the host's full desktop instead of the app window (the per-tile **Open RemoteApp as** setting does the same for one tile). |
 | `AVD_SHARE` | `home` redirects your home folder into the remote session; `off` disables sharing; any other value is treated as a folder path. Overrides the **Shared folder** setting. |
+| `AVD_KBD` | Remote keyboard layout FreeRDP announces to the session host (`0x00000407`, `German`, …). Overrides Default settings → **Keyboard layout**. Empty / `system` leaves FreeRDP matching the local layout. |
 | `AVD_EXTRA_ARGS` | Extra `sdl-freerdp` flags appended verbatim, e.g. `"/gfx"`, `"/network:auto"`, or your own `/multimon` / `-multimon` (which then wins over the auto choice). |
 | `AVD_SDL_FREERDP` | Path to the `sdl-freerdp` binary (defaults to the bundled one). |
 | `AVD_TRAY` | `0`/`off` disables the tray icon (closing the window then always quits). |
