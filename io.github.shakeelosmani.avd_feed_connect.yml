@@ -190,6 +190,27 @@ modules:
         tag: 1.17.0
         commit: b974e7cf2ee7392134cc12c08b76a068cf250dd8
 
+  # uriparser — FreeRDP 3.35.0 validates the ARM gateway's websocket URL before
+  # connecting. Without uriparser it falls back to a regex that rejects valid
+  # AVD gateway URLs ("creating the WST gateway failed"). Version and hash are
+  # the ones FreeRDP pins in cmake/DepVersions.cmake.
+  - name: uriparser
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DURIPARSER_BUILD_DOCS=OFF
+      - -DURIPARSER_BUILD_TESTS=OFF
+      - -DURIPARSER_BUILD_TOOLS=OFF
+      - -DURIPARSER_BUILD_WCHAR_T=OFF
+    cleanup:
+      - /include
+      - /lib/cmake
+      - /lib/pkgconfig
+    sources:
+      - type: archive
+        url: https://github.com/uriparser/uriparser/releases/download/uriparser-1.0.2/uriparser-1.0.2.tar.xz
+        sha256: 7b2496f9622b4b201186a3d159d278605f1fb7262402a10cc1c0824889798b00
+
   # ---- the FreeRDP SDL3 client, our -cam tree with the pulse fixes -------
   - name: freerdp
     buildsystem: cmake-ninja
@@ -216,6 +237,7 @@ modules:
       - -DWITH_PCSC=ON           # smartcard (PIV/CAC) redirection via host pcscd (#17)
       - -DWITH_FUSE=OFF          # FUSE clipboard file-copy; not needed, avoids fuse3 dep
       - -DWITH_MANPAGES=OFF
+      - -DWITH_URIPARSER=ON      # proper URL validation (see the uriparser module)
       - -DCHANNEL_RDPECAM_CLIENT=ON
       # 3.35.0 adds "movie" and GStreamer camera backends, built whenever FFmpeg
       # or GStreamer is found; the app only uses the V4L one, so keep them out.
