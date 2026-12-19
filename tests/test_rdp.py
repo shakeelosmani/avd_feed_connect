@@ -3,7 +3,8 @@
 from avd_feed_connect.rdp import build_argv, set_rdp_multimon
 from avd_feed_connect.rdp.launcher import build_display_args
 from avd_feed_connect.rdp.resources import (
-    set_rdp_dynamic_resolution, rdp_is_remoteapp, set_rdp_desktop_mode)
+    set_rdp_dynamic_resolution, rdp_is_remoteapp, set_rdp_desktop_mode,
+    strip_rdp_usb_redirect)
 
 
 def test_dynamic_display_settings_in_freerdp(tmp_path):
@@ -252,6 +253,30 @@ def test_multimon_appends_when_absent(tmp_path):
 
 def test_multimon_missing_file_is_noop(tmp_path):
     set_rdp_multimon(str(tmp_path / "nope.rdp"), True)  # must not raise
+
+
+def test_strip_usb_redirect_removes_feed_property(tmp_path):
+    # Windows 365 feed .rdp ships usbdevicestoredirect:s:* — FreeRDP 3 loads
+    # urbdrc from it, libusb_init fails without USB write access, and the
+    # channel failure aborts the whole session. The property must be dropped.
+    path = _rdp(tmp_path, "full address:s:h\nusbdevicestoredirect:s:*\n"
+                          "devicestoredirect:s:*\nusername:s:u\n")
+    strip_rdp_usb_redirect(path)
+    lines = open(path).read().splitlines()
+    assert "usbdevicestoredirect:s:*" not in lines
+    assert "full address:s:h" in lines        # other lines untouched
+    assert "devicestoredirect:s:*" in lines   # PnP flag is harmless, keep it
+    assert "username:s:u" in lines
+
+
+def test_strip_usb_redirect_absent_is_noop(tmp_path):
+    path = _rdp(tmp_path, "full address:s:h\nusername:s:u\n")
+    strip_rdp_usb_redirect(path)
+    assert open(path).read().splitlines() == ["full address:s:h", "username:s:u"]
+
+
+def test_strip_usb_redirect_missing_file_is_noop(tmp_path):
+    strip_rdp_usb_redirect(str(tmp_path / "nope.rdp"))  # must not raise
 
 
 def test_client_hotkeys_off_preserves_other_keys(tmp_path):

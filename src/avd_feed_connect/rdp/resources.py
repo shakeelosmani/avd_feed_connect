@@ -25,6 +25,7 @@ def download_rdp(token, res, output_dir=None):
     path = os.path.join(directory, safe + ".rdp")
     with open(path, "w") as f:
         f.write(rdp)
+    strip_rdp_usb_redirect(path)
     return path
 
 
@@ -181,6 +182,31 @@ def set_rdp_drivestoredirect(path, enabled):
                 out.append(ln)
         if not found and enabled:
             out.append(f"drivestoredirect:s:{val}")
+        with open(path, "w") as f:
+            f.write("\n".join(out) + "\n")
+    except OSError:
+        pass
+
+
+def strip_rdp_usb_redirect(path):
+    """Drop ``usbdevicestoredirect`` so the feed file cannot force raw USB
+    redirection on the client.
+
+    Windows 365 Cloud PC feeds ship ``usbdevicestoredirect:s:*``. FreeRDP 3
+    acts on it by loading urbdrc, which cannot init libusb without write
+    access to /dev/bus/usb — access stock Linux withholds from unprivileged
+    users — and the failed channel kills the session at post-connect
+    (ERRCONNECT_POST_CONNECT_FAILED). No flag turns the channel off, so the
+    property goes instead; ``/usb:`` in Advanced flags remains the opt-in for
+    users whose USB permissions are set up. Safe to no-op on any I/O error.
+    """
+    try:
+        with open(path) as f:
+            lines = f.read().splitlines()
+        out = [ln for ln in lines
+               if ln.partition(":")[0].strip().lower() != "usbdevicestoredirect"]
+        if len(out) == len(lines):
+            return                      # nothing to strip: leave the file as-is
         with open(path, "w") as f:
             f.write("\n".join(out) + "\n")
     except OSError:

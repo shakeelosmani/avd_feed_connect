@@ -236,7 +236,7 @@ override it, the easiest way is right inside the app.
 
 - **Per workspace:** right-click a workspace tile → set its **Display scale**,
   **Monitors** (single / all / automatic), **Server certificate**, **Session
-  authentication**, **Keyboard layout**, **Shared folder**, **Client shortcuts**, and any **Advanced
+  authentication**, **Shared folder**, **Client shortcuts**, and any **Advanced
   flags** — plus, on a **RemoteApp** tile only, **Open RemoteApp as**. These are
   remembered per resource, so a RemoteApp and a full Desktop can differ.
 - **Defaults for everything:** the **Settings (gear) menu → Default settings…** sets the
@@ -446,6 +446,7 @@ accepts works; these are the ones people reach for most:
 | `/gfx` | Force the GFX (RemoteFX/H.264) graphics pipeline — smoother video on capable host pools. |
 | `/network:auto` | Let FreeRDP auto-detect the link and tune codecs/latency for it. |
 | `-themes` / `-wallpaper` | Drop remote desktop themes / wallpaper to save bandwidth on slow links. |
+| `/usb:id,dev:<vid>:<pid>` | Redirect one USB device by vendor:product ID (from `lsusb`); needs local read-write access to that device node. See FreeRDP's [Command-Line Interface](https://github.com/FreeRDP/FreeRDP/wiki/CommandLineInterface) wiki for the full syntax. |
 
 Flags set here take precedence over the app's automatic choices, and
 `AVD_EXTRA_ARGS` (below) is appended after them for scripting.
