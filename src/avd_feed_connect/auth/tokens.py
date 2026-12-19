@@ -3,12 +3,15 @@
 The refresh token is the crown jewel (``offline_access``, long-lived). It is
 kept in the login keyring via libsecret when reachable (encrypted at rest by
 the OS), and falls back to a ``0600`` JSON file only when the keyring can't be
-used. A legacy plaintext ``token-cache.json`` written by older versions is
-migrated into the keyring on first read and then removed.
+used. That file is not encrypted: ``in_plain_file`` tells the GUI so it can
+warn the user, and a warning goes to stderr. A plaintext ``token-cache.json``
+(fallback or from older versions) is moved into the keyring as soon as one is
+reachable, and removed if the keyring already holds the token.
 """
 
 import json
 import os
+import sys
 import time
 
 from .. import config
@@ -25,6 +28,8 @@ class TokenStore:
         self._cache = cache_path or config.CACHE
         self._schema = None  # lazily built libsecret schema
         self.account_id = account_id
+        # True while the refresh token lives only in the plaintext 0600 file.
+        self.in_plain_file = False
 
     # -- keyring (libsecret) ------------------------------------------------
 
@@ -78,10 +83,17 @@ class TokenStore:
     # -- 0600 file fallback -------------------------------------------------
 
     def _shred_cache_file(self):
+        """Remove the plaintext file. Returns False only if it exists and
+        could not be removed (reported on stderr)."""
         try:
             os.remove(self._cache)
-        except OSError:
+        except FileNotFoundError:
             pass
+        except OSError as error:
+            print(f"avd-feed-connect: could not remove plaintext token file "
+                  f"{self._cache}: {error}", file=sys.stderr)
+            return False
+        return True
 
     def _file_store(self, record):
         os.makedirs(os.path.dirname(self._cache), mode=0o700, exist_ok=True)  # XDG dir may not exist yet
@@ -100,8 +112,13 @@ class TokenStore:
         record = {"refresh_token": refresh_token, "obtained": int(time.time())}
         if self._keyring_store(json.dumps(record)):
             self._shred_cache_file()
+            self.in_plain_file = False
             return
         self._file_store(record)
+        if not self.in_plain_file:
+            print("avd-feed-connect: no usable system keyring; refresh token "
+                  f"saved unencrypted in {self._cache} (mode 0600)", file=sys.stderr)
+        self.in_plain_file = True
 
     def load(self):
         """Return ``{'refresh_token':.., 'obtained':..}`` or ``None``. Promotes
@@ -109,16 +126,23 @@ class TokenStore:
         first read."""
         rec = self._keyring_load()
         if rec and rec.get("refresh_token"):
+            if os.path.exists(self._cache):
+                self._shred_cache_file()   # stale plaintext copy left behind
+            self.in_plain_file = False
             return rec
         try:
             with open(self._cache) as f:
                 rec = json.load(f)
         except Exception:
+            self.in_plain_file = False
             return None
         if rec and rec.get("refresh_token"):
-            if self._keyring_store(json.dumps(rec)):
-                self._shred_cache_file()
+            if self._keyring_store(json.dumps(rec)) and self._shred_cache_file():
+                self.in_plain_file = False
+            else:
+                self.in_plain_file = True
             return rec
+        self.in_plain_file = False
         return None
 
     def has(self):
@@ -127,3 +151,4 @@ class TokenStore:
     def clear(self):
         self._keyring_clear()
         self._shred_cache_file()
+        self.in_plain_file = False

@@ -1732,6 +1732,22 @@ class AvdApp(Gtk.Application):
             return
         if session.save_resources(resources):
             GLib.idle_add(self._populate, resources, session)
+        self._warn_plain_token_file(session)
+
+    def _warn_plain_token_file(self, session):
+        """Tell the user, once per account per run, when the refresh token
+        could only be saved in the unencrypted file (no usable keyring)."""
+        tokens = getattr(session.client, "tokens", None)
+        if not getattr(tokens, "in_plain_file", False):
+            return
+        warned = self.__dict__.setdefault("_plain_token_warned", set())
+        if id(session) in warned:
+            return
+        warned.add(id(session))
+        self._toast(tr("No system keyring is available, so your sign-in is saved "
+                       "unencrypted in a file only your user can read. Set up a "
+                       "keyring (GNOME Keyring or KWallet) to store it encrypted."),
+                    timeout=20)
 
     def _set_view_mode(self, mode):
         if mode not in ("account", "all") or self.view_mode == mode:

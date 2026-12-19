@@ -44,9 +44,12 @@ drives a bundled, hardened FreeRDP for the actual connection.
 
 Token refresh is the standard OAuth2 `refresh_token` grant (offline_access);
 the app renews the access token silently before it expires. The refresh token
-is stored in your **login keyring** (via libsecret), encrypted at rest — not in
-a plaintext file. The embedded sign-in keeps your Microsoft SSO session between
-launches, so re-authenticating (for example when a Conditional Access policy
+is stored in your **login keyring** (via libsecret), encrypted at rest. If no
+keyring is available (some minimal or tiling desktops don't run one), the app
+falls back to a file only your user can read (`token-cache.json`, mode `0600`),
+which is **not encrypted**, and says so in a notice. Once a keyring is available
+the token moves into it and the file is deleted. The embedded sign-in keeps
+your Microsoft SSO session between launches, so re-authenticating (for example when a Conditional Access policy
 expires your token) is usually a single click rather than a full password+MFA.
 
 ## Multiple work accounts
