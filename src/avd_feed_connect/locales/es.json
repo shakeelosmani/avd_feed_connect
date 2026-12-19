@@ -250,5 +250,7 @@
   "{shortcut} disconnects. All actions share the same modifiers.": "{shortcut} desconecta. Todas las acciones comparten los mismos modificadores.",
   "All keys go to the remote PC. FreeRDP's own shortcuts are turned off.": "Todas las teclas van al PC remoto. Los atajos propios de FreeRDP están desactivados.",
   "No system keyring is available, so your sign-in is saved unencrypted in a file only your user can read. Set up a keyring (GNOME Keyring or KWallet) to store it encrypted.": "No hay ningún llavero del sistema disponible, así que tu inicio de sesión se guarda sin cifrar en un archivo que solo tu usuario puede leer. Configura un llavero (GNOME Keyring o KWallet) para guardarlo cifrado.",
-  "Microphone": "Micrófono"
+  "Microphone": "Micrófono",
+  "Return the browser sign-in through an app link": "Devolver el inicio de sesión del navegador mediante un enlace a la app",
+  "Turn this on if the browser shows error AADSTS50011 after you sign in. Your browser asks once to open the app.": "Actívalo si el navegador muestra el error AADSTS50011 después de iniciar sesión. El navegador te pedirá una vez que abras la app."
 }

@@ -427,6 +427,12 @@ field stays as a fallback. (Confirmed end to end on a US Gov tenant with a CAC.)
 capture on **commercial** too (useful if a firewall blocks the loopback port, or
 to test the chain) — on sovereign clouds it's already the default.
 
+If browser sign-in on **commercial** ends with `AADSTS50011` ("the redirect URI
+'http://localhost:…' does not match"), turn on **Default settings… → Return the
+browser sign-in through an app link** (under **Use the system browser to sign
+in**). The feed sign-in then uses the same broker redirect and "Open
+avd_feed_connect?" handoff as the sovereign clouds.
+
 **Resizable window (dynamic resolution):** by default the session opens
 fullscreen. If you'd rather have a resizable window whose remote resolution
 follows the window as you resize it, add `/dynamic-resolution` to that

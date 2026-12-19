@@ -1449,8 +1449,11 @@ class AvdApp(Gtk.Application):
         # auto-captured by the OS scheme handler (begin_scheme), so Gov gets the
         # same no-paste flow; the paste link stays as a fallback. Commercial keeps
         # the loopback flow, which needs no external-protocol prompt.
+        # Some commercial users get AADSTS50011 for the loopback redirect too
+        # (issue #86); the "_browser_app_link" setting switches them to the
+        # broker redirect without the environment variable.
         force_scheme = os.environ.get("AVD_SCHEME_SIGNIN", "").strip().lower() \
-            in ("1", "true", "yes", "on")
+            in ("1", "true", "yes", "on") or bool(self._settings.get("_browser_app_link"))
         if config.CLOUD == "commercial" and not force_scheme:
             begin_loopback()
         else:
@@ -3332,6 +3335,20 @@ class AvdApp(Gtk.Application):
                          "to enter in your browser."))
             dc_note.add_css_class("tile-sub")
             box.append(dc_note)
+            link_check = create(Gtk.CheckButton,
+                                label=tr("Return the browser sign-in through an app link"))
+            link_check.set_active(bool(self._settings.get("_browser_app_link", False)))
+            link_check.connect("toggled", lambda c, *_: (
+                self._settings.__setitem__("_browser_app_link", c.get_active()),
+                storage.save_settings(self._settings)))
+            link_check.set_sensitive(dc_check.get_active())
+            dc_check.connect("toggled", lambda c, *_: link_check.set_sensitive(c.get_active()))
+            box.append(link_check)
+            link_note = create(Gtk.Label, xalign=0, wrap=True,
+                label=tr("Turn this on if the browser shows error AADSTS50011 after you "
+                         "sign in. Your browser asks once to open the app."))
+            link_note.add_css_class("tile-sub")
+            box.append(link_note)
 
         extra_entry = Gtk.Entry()
         bind(extra_entry, 'text', cur.get("extra_args", ""))
