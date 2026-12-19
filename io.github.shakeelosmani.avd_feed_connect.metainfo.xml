@@ -60,6 +60,23 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.15.0" date="2026-12-19">
+      <description>
+        <ul>
+          <li>Updates the bundled FreeRDP to 3.35.0, which fixes a number of
+          security issues, including a smart-card memory disclosure.</li>
+          <li>New Microphone setting, to keep your microphone out of the
+          remote session.</li>
+          <li>New Keyboard layout setting in Default settings.</li>
+          <li>New option to return browser sign-in through an app link, for
+          accounts where browser sign-in fails with AADSTS50011.</li>
+          <li>Shows a notice when no system keyring is available and your
+          sign-in has to be stored in an unencrypted file.</li>
+          <li>Cloud PC feeds no longer try to redirect every USB device, which
+          made connections fail.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.14.6" date="2026-12-17">
       <description>
         <ul>

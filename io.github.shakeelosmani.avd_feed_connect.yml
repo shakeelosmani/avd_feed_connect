@@ -190,6 +190,27 @@ modules:
         tag: 1.17.0
         commit: b974e7cf2ee7392134cc12c08b76a068cf250dd8
 
+  # uriparser — FreeRDP 3.35.0 validates the ARM gateway's websocket URL before
+  # connecting. Without uriparser it falls back to a regex that rejects valid
+  # AVD gateway URLs ("creating the WST gateway failed"). Version and hash are
+  # the ones FreeRDP pins in cmake/DepVersions.cmake.
+  - name: uriparser
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DURIPARSER_BUILD_DOCS=OFF
+      - -DURIPARSER_BUILD_TESTS=OFF
+      - -DURIPARSER_BUILD_TOOLS=OFF
+      - -DURIPARSER_BUILD_WCHAR_T=OFF
+    cleanup:
+      - /include
+      - /lib/cmake
+      - /lib/pkgconfig
+    sources:
+      - type: archive
+        url: https://github.com/uriparser/uriparser/releases/download/uriparser-1.0.2/uriparser-1.0.2.tar.xz
+        sha256: 7b2496f9622b4b201186a3d159d278605f1fb7262402a10cc1c0824889798b00
+
   # ---- the FreeRDP SDL3 client, our -cam tree with the pulse fixes -------
   - name: freerdp
     buildsystem: cmake-ninja
@@ -216,7 +237,12 @@ modules:
       - -DWITH_PCSC=ON           # smartcard (PIV/CAC) redirection via host pcscd (#17)
       - -DWITH_FUSE=OFF          # FUSE clipboard file-copy; not needed, avoids fuse3 dep
       - -DWITH_MANPAGES=OFF
+      - -DWITH_URIPARSER=ON      # proper URL validation (see the uriparser module)
       - -DCHANNEL_RDPECAM_CLIENT=ON
+      # 3.35.0 adds "movie" and GStreamer camera backends, built whenever FFmpeg
+      # or GStreamer is found; the app only uses the V4L one, so keep them out.
+      - -DWITH_RDPECAM_MOVIE=OFF
+      - -DWITH_RDPECAM_GSTREAMER=OFF
       - -DCHANNEL_RDPEWA=ON              # in-session WebAuthn/FIDO2 redirection
       - -DCHANNEL_RDPEWA_CLIENT=ON
       - -DWINPR_UTILS_IMAGE_PNG=ON
@@ -226,49 +252,43 @@ modules:
     sources:
       - type: git
         url: https://github.com/FreeRDP/FreeRDP.git
-        # FreeRDP 3.32.2. Besides the pulse hot-unplug + rdpsnd busy-loop
+        # FreeRDP 3.35.0. Besides the pulse hot-unplug + rdpsnd busy-loop
         # fixes (PR #13334), the rdpecam stream-drain LED fix (3.32.0), the
         # rdpecam media-type validation fix (249d74364a) that makes V4L camera
         # redirection work, and the cliprdr fixes (#13496, #13527) that stop
         # the WinPR assert abort (#7), it includes the XWayland local → remote
         # clipboard support (#13569) and its follow-ups that we used to carry
-        # as patches: the escape-decoder hang on text like "C:\users" (#13616)
-        # and the synthesized-string size fix (e0931b4af9) — without that, the
+        # as patches: the escape-decoder hang on text like "C:\users" (#13616),
+        # the synthesized-string size fix (e0931b4af9) — without that, the
         # converted text was sent without its terminating null and Windows
-        # dropped the last character of every paste. Camera redirection is a
-        # build option, enabled via config-opts.
-        tag: 3.32.2
-        commit: 97eff6ddfbbfaa8e42a126d362686bd001ff8bdc
-      # 3.32.2 counts the terminating '\0' in synthesized text (needed on the
-      # wire), and the SDL client passed it on to local applications, so text
-      # copied from the cloud PC pasted with a stray character at the end.
-      # Upstream as FreeRDP#13705 (not merged yet); drop once the pinned tag
-      # includes it.
+        # dropped the last character of every paste — and the SDL client no
+        # longer passing that null on to local applications (#13705). It also
+        # pairs each SDL window with its own monitor (#13868), which we carried
+        # as a patch before. Camera redirection is a build option, enabled via
+        # config-opts.
+        tag: 3.35.0
+        commit: 61927fa6a2a2176434cf9135bb70a0081da05e48
       - type: patch
         paths:
-          - patches/freerdp-0001-client-sdl-strip-terminating-null-from-local-text.patch
           # Multi-monitor: anchor the layout at the top-left monitor so the RDP
           # primary sits at (0,0) with no negative origins — otherwise the AVD
           # session host stalls at logon when the OS primary isn't the top-left
           # screen (the desktop never loads past the Welcome screen).
           - patches/freerdp-0002-multimon-anchor-topleft-primary.patch
-          # Multi-monitor: place each SDL window on the display its monitor really
-          # belongs to (orig_screen), not the unsorted monitorId index — otherwise
-          # windows land on the wrong monitors (a shorter region on a taller panel
-          # leaves a black band).
-          - patches/freerdp-0003-sdl-window-to-correct-monitor.patch
           # Reconnect hang: a focus-in sent while the connection is down ended
           # the SDL event loop, and the shutdown that followed waited forever
           # for an RDP thread that an auto reconnect had brought back — the
           # window froze ("Not Responding"). Focus-in is now best effort and
-          # the stop survives a reconnect. Both bugs are still on FreeRDP master.
+          # the stop survives a reconnect. FreeRDP 3.35.0 fixes the stop only
+          # when the user closes the window, not when the event loop ends.
           - patches/freerdp-0004-sdl-stop-sticks-during-reconnect.patch
           # Moving the mouse or typing while the connection is down ended the
-          # session instead of letting auto reconnect finish.
+          # session instead of letting auto reconnect finish. FreeRDP 3.35.0
+          # now drops input lost to a closed connection; kept as a fallback.
           - patches/freerdp-0005-sdl-input-failure-not-fatal.patch
           # Reconnects reused the first gateway token, so they all failed with
           # 401 once it expired: get a new one. Also give a slow session host
-          # 30s, not 9s, to start the desktop. Both still on FreeRDP master.
+          # 30s, not 9s, to start the desktop. Both still in FreeRDP 3.35.0.
           - patches/freerdp-0006-arm-refresh-expired-token-and-activation-wait.patch
 
   # ---- Teams call-optimization add-in (freerdp-teams-redir) --------------

@@ -1,10 +1,12 @@
 SDL3 client: don't hang when the event loop ends during an auto reconnect.
 
-Two problems, both still on FreeRDP master:
+Two problems:
 
 1. A focus-in (FOCUS_GAINED / MOUSE_ENTER) that arrives while the connection
    is down fails to send, and handleEvent turned that into an exception that
-   ended sdl_run. Focus-in is best effort; log and carry on.
+   ended sdl_run. Focus-in is best effort; log and carry on. FreeRDP 3.35.0
+   (2dffcd211) already ignores a failed send once the transport is closed;
+   this also covers a failure while the session still counts as active.
 
 2. When sdl_run ends, freerdp_client_stop -> SdlContext::join sets the abort
    event and joins the RDP thread. If that thread is inside an auto
@@ -12,10 +14,12 @@ Two problems, both still on FreeRDP master:
    reconnect succeeds and the thread keeps the session running forever. The
    main thread then waits in join() for good, and the window stops responding.
    join() now also sets a stop flag that the session loop and the retry
-   dialog check, so the thread exits after the current attempt.
+   dialog check, so the thread exits after the current attempt. FreeRDP
+   3.35.0 (9341c0c2be) fixes this only for stops the user asks for (window
+   close, quit, disconnect hotkey), not for join() itself.
 
 diff --git a/client/SDL/SDL3/dialogs/sdl_dialogs.cpp b/client/SDL/SDL3/dialogs/sdl_dialogs.cpp
-index 7ce1a5461..528897823 100644
+index 419886fec..09a8a79c5 100644
 --- a/client/SDL/SDL3/dialogs/sdl_dialogs.cpp
 +++ b/client/SDL/SDL3/dialogs/sdl_dialogs.cpp
 @@ -235,6 +235,10 @@ SSIZE_T sdl_retry_dialog(freerdp* instance, const char* what, size_t current,
@@ -30,10 +34,10 @@ index 7ce1a5461..528897823 100644
  	const BOOL enabled = freerdp_settings_get_bool(settings, FreeRDP_AutoReconnectionEnabled);
  	const size_t delay = freerdp_settings_get_uint32(settings, FreeRDP_TcpConnectTimeout);
 diff --git a/client/SDL/SDL3/sdl_context.cpp b/client/SDL/SDL3/sdl_context.cpp
-index 765154244..554bfa155 100644
+index 0f97e514a..1fe360f5d 100644
 --- a/client/SDL/SDL3/sdl_context.cpp
 +++ b/client/SDL/SDL3/sdl_context.cpp
-@@ -103,6 +103,13 @@ int SdlContext::join()
+@@ -166,6 +166,13 @@ int SdlContext::join()
  {
  	/* We do not want to use freerdp_abort_connect_context here.
  	 * It would change the exit code and we do not want that. */
@@ -47,7 +51,7 @@ index 765154244..554bfa155 100644
  	HANDLE event = freerdp_abort_event(context());
  	if (!SetEvent(event))
  		return -1;
-@@ -677,7 +684,7 @@ int SdlContext::sdl_client_thread_run(std::string& error_msg)
+@@ -882,7 +889,7 @@ int SdlContext::sdl_client_thread_run(std::string& error_msg)
  	WINPR_ASSERT(instance);
  
  	int exit_code = sdl::error::SUCCESS;
@@ -56,7 +60,7 @@ index 765154244..554bfa155 100644
  	{
  		HANDLE handles[MAXIMUM_WAIT_OBJECTS] = {};
  		/*
-@@ -1772,6 +1779,11 @@ bool SdlContext::isConnected() const
+@@ -2162,6 +2169,11 @@ bool SdlContext::isConnected() const
  	return _connected;
  }
  
@@ -65,23 +69,23 @@ index 765154244..554bfa155 100644
 +	return _stopRequested;
 +}
 +
- rdpContext* SdlContext::context() const
- {
- 	WINPR_ASSERT(_context);
+ /* Stop requested by the user. Overwrite any earlier error with CONNECT_CANCELLED,
+  * otherwise an auto reconnect ignores the stop. */
+ bool SdlContext::abortConnect() const
 diff --git a/client/SDL/SDL3/sdl_context.hpp b/client/SDL/SDL3/sdl_context.hpp
-index 6674ed2f0..e715c6ce3 100644
+index 511b6fe5c..75b581939 100644
 --- a/client/SDL/SDL3/sdl_context.hpp
 +++ b/client/SDL/SDL3/sdl_context.hpp
-@@ -63,6 +63,7 @@ class SdlContext
+@@ -70,6 +70,7 @@ class SdlContext
  
  	void setConnected(bool val);
  	[[nodiscard]] bool isConnected() const;
 +	[[nodiscard]] bool stopRequested() const;
+ 	[[nodiscard]] bool abortConnect() const;
  	void cleanup();
  
- 	[[nodiscard]] bool resizeable() const;
-@@ -224,6 +225,7 @@ class SdlContext
- 	bool _grabKeyboard = false;
+@@ -298,6 +299,7 @@ class SdlContext
+ 	} _lastRelease;
  	int _exitCode = -1;
  	std::atomic<bool> _rdpThreadRunning = false;
 +	std::atomic<bool> _stopRequested = false;
@@ -89,10 +93,10 @@ index 6674ed2f0..e715c6ce3 100644
  
  	CriticalSection _critical;
 diff --git a/client/SDL/SDL3/sdl_disp.cpp b/client/SDL/SDL3/sdl_disp.cpp
-index f7fc738b1..7eb686271 100644
+index 78b520a66..e8bde5288 100644
 --- a/client/SDL/SDL3/sdl_disp.cpp
 +++ b/client/SDL/SDL3/sdl_disp.cpp
-@@ -368,6 +368,18 @@ bool sdlDispContext::handleEvent(const SDL_DisplayEvent& ev)
+@@ -384,6 +384,18 @@ bool sdlDispContext::handleEvent(const SDL_DisplayEvent& ev)
  	}
  }
  
@@ -111,8 +115,8 @@ index f7fc738b1..7eb686271 100644
  bool sdlDispContext::handleEvent(const SDL_WindowEvent& ev)
  {
  	auto window = _sdl->getWindowForId(ev.windowID);
-@@ -407,9 +419,9 @@ bool sdlDispContext::handleEvent(const SDL_WindowEvent& ev)
- 			WINPR_ASSERT(_sdl);
+@@ -430,9 +442,9 @@ bool sdlDispContext::handleEvent(const SDL_WindowEvent& ev)
+ 				return false;
  			if (!_sdl->getInputChannelContext().keyboard_grab(ev.windowID, true))
  				return false;
 -			return _sdl->getInputChannelContext().keyboard_focus_in();

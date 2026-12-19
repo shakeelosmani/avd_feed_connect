@@ -15,8 +15,8 @@ from datetime import datetime, timezone
 
 from .. import config
 from .security import resolve_security
-from .resources import (set_rdp_dynamic_resolution, set_rdp_multimon,
-                        set_rdp_drivestoredirect)
+from .resources import (set_rdp_audiocapture, set_rdp_dynamic_resolution,
+                        set_rdp_multimon, set_rdp_drivestoredirect)
 
 
 def session_log_path(output_dir, prefix):
@@ -177,6 +177,33 @@ def kbd_layout_arg(setting=None, extra=""):
     return [f"/kbd:layout:{value}"]
 
 
+def microphone_args(rdp_path, setting=None, extra=""):
+    """Return ``["/microphone"]``, or ``[]`` with the microphone turned off in
+    the .rdp file.
+
+    ``AVD_MIC`` (``0``/``off`` or ``1``/``on``) overrides ``setting``
+    (``on``/``off``; anything else means on). A ``/microphone`` flag in the
+    Advanced flags is left alone and wins.
+    """
+    try:
+        tokens = shlex.split(extra or "")
+    except ValueError:
+        tokens = (extra or "").split()
+    if any(t.lstrip("+-/").partition(":")[0].lower() == "microphone" for t in tokens):
+        return []
+    env = os.environ.get("AVD_MIC", "").strip().lower()
+    if env in ("0", "off", "no", "false"):
+        enabled = False
+    elif env in ("1", "on", "yes", "true"):
+        enabled = True
+    else:
+        enabled = (setting or "on").strip().lower() != "off"
+    if enabled:
+        return ["/microphone"]
+    set_rdp_audiocapture(rdp_path, False)
+    return []
+
+
 def drive_redirect_args(rdp_path, mode, share_path="", extra=""):
     """Return FreeRDP argv flags for a local shared folder, or ``[]``.
 
@@ -220,8 +247,9 @@ def build_argv(sdl, path, upn):
     # off for host pools whose session-host certs rotate.
     cert_flag = "/cert:ignore" if os.environ.get("AVD_CERT", "").strip().lower() \
         == "ignore" else "/cert:tofu"
-    argv += ["/sound:sys:pulse", "/microphone", cert_flag,
+    argv += ["/sound:sys:pulse", cert_flag,
              "/f", "/scale-desktop:200", "-multimon", "/log-level:info"]
+    argv += microphone_args(path)
     mode, share_path = resolve_share_mode()
     argv += drive_redirect_args(path, mode, share_path)
     argv += kbd_layout_arg()

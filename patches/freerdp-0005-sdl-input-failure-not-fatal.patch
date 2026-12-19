@@ -3,14 +3,16 @@ SDL3 client: don't end the event loop when an input event can't be sent.
 Mouse, touch and keyboard events fail to send while the connection is down.
 handleEvent returned false for them and sdl_run threw, so moving the mouse
 during a drop ended the session instead of letting auto reconnect finish.
-0004 covered only focus-in; this covers every event. Still on FreeRDP master.
+0004 covered only focus-in; this covers every event. FreeRDP 3.35.0
+(5e8669096, 2dffcd211) now drops input lost to a closed transport instead of
+failing; this stays as a fallback for any other event-handling failure.
 
 diff --git a/client/SDL/SDL3/sdl_freerdp.cpp b/client/SDL/SDL3/sdl_freerdp.cpp
-index fc3419bec..1016bdfef 100644
+index f103958d7..5d9a180e4 100644
 --- a/client/SDL/SDL3/sdl_freerdp.cpp
 +++ b/client/SDL/SDL3/sdl_freerdp.cpp
-@@ -189,8 +189,15 @@ static void sdl_term_handler([[maybe_unused]] int signum, [[maybe_unused]] const
- 				if (sdl->getDialog().handleEvent(windowEvent))
+@@ -202,8 +202,15 @@ static void sdl_term_handler([[maybe_unused]] int signum, [[maybe_unused]] const
+ 				if (sdl->shallAbort(true) && (windowEvent.type != SDL_EVENT_QUIT))
  					continue;
  
 +				/* Not fatal: input can not be sent while the connection is down, and

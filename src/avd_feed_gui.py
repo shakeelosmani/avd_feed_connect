@@ -84,7 +84,7 @@ from avd_feed_connect.rdp.resources import local_resource  # noqa: E402
 from avd_feed_connect.rdp.attempt import ConnectionAttempt  # noqa: E402
 from avd_feed_connect.rdp.launcher import (  # noqa: E402
     apply_client_hotkeys, build_display_args, drive_redirect_args,
-    kbd_layout_arg, resolve_share_mode, session_log_path,
+    kbd_layout_arg, microphone_args, resolve_share_mode, session_log_path,
     HOTKEY_MODIFIER_NAMES, HOTKEY_DEFAULTS, HOTKEY_ACTIONS, HOTKEY_KEYS)
 from avd_feed_connect.rdp.resources import (  # noqa: E402
     rdp_is_remoteapp, set_rdp_desktop_mode)
@@ -101,7 +101,7 @@ from avd_feed_connect.auth.tokens import TokenStore  # noqa: E402
 from avd_feed_connect.gui.session import AccountSession  # noqa: E402
 
 APP_NAME = "AVD Feed + Connect Linux"
-APP_VERSION = "0.14.6"
+APP_VERSION = "0.15.0"
 # LOCAL_PROFILE_ID (the synthetic account for user-opened .rdp files, issue #17)
 # is imported from avd_feed_connect.accounts, its single source of truth.
 
@@ -1449,8 +1449,11 @@ class AvdApp(Gtk.Application):
         # auto-captured by the OS scheme handler (begin_scheme), so Gov gets the
         # same no-paste flow; the paste link stays as a fallback. Commercial keeps
         # the loopback flow, which needs no external-protocol prompt.
+        # Some commercial users get AADSTS50011 for the loopback redirect too
+        # (issue #86); the "_browser_app_link" setting switches them to the
+        # broker redirect without the environment variable.
         force_scheme = os.environ.get("AVD_SCHEME_SIGNIN", "").strip().lower() \
-            in ("1", "true", "yes", "on")
+            in ("1", "true", "yes", "on") or bool(self._settings.get("_browser_app_link"))
         if config.CLOUD == "commercial" and not force_scheme:
             begin_loopback()
         else:
@@ -1732,6 +1735,22 @@ class AvdApp(Gtk.Application):
             return
         if session.save_resources(resources):
             GLib.idle_add(self._populate, resources, session)
+        self._warn_plain_token_file(session)
+
+    def _warn_plain_token_file(self, session):
+        """Tell the user, once per account per run, when the refresh token
+        could only be saved in the unencrypted file (no usable keyring)."""
+        tokens = getattr(session.client, "tokens", None)
+        if not getattr(tokens, "in_plain_file", False):
+            return
+        warned = self.__dict__.setdefault("_plain_token_warned", set())
+        if id(session) in warned:
+            return
+        warned.add(id(session))
+        self._toast(tr("No system keyring is available, so your sign-in is saved "
+                       "unencrypted in a file only your user can read. Set up a "
+                       "keyring (GNOME Keyring or KWallet) to store it encrypted."),
+                    timeout=20)
 
     def _set_view_mode(self, mode):
         if mode not in ("account", "all") or self.view_mode == mode:
@@ -2227,7 +2246,7 @@ class AvdApp(Gtk.Application):
             or self._eff("cert", res, session)
         cert_flag = "/cert:ignore" if cert_mode == "ignore" else "/cert:tofu"
         apply_client_hotkeys(self._eff("hotkeys", res, session))
-        argv += ["/sound:sys:pulse", "/microphone", cert_flag,
+        argv += ["/sound:sys:pulse", cert_flag,
                  f"/scale-desktop:{scale}", "/log-level:info",
                  # bandwidth/quality + resilience + keepalive:
                  "+compression", "+fonts",
@@ -2235,6 +2254,7 @@ class AvdApp(Gtk.Application):
                  # inject fake input so the Azure gateway doesn't idle-drop the
                  # session (which would otherwise force a reconnect + token re-mint)
                  "/prevent-session-lock:120"]
+        argv += microphone_args(path, self._eff("microphone", res, session), extra=extra)
         if teams_redir:
             argv.append("/dvc:teams-redir")
         mm = os.environ.get("AVD_MULTIMON", "").strip().lower()
@@ -3214,6 +3234,14 @@ class AvdApp(Gtk.Application):
         workspace_note.add_css_class("tile-sub")
         box.append(workspace_note)
 
+        # Local microphone into the session (issue #85). On by default.
+        mic_values = storage.MIC_VALUES if res else storage.MIC_DEFAULT_VALUES
+        mic_labels = storage.MIC_LABELS if res else storage.MIC_DEFAULT_LABELS
+        mic_dd = create(Gtk.DropDown, model=strings([tr(label) for label in mic_labels]))
+        mic_value = cur.get("microphone", "auto" if res else "on")
+        mic_dd.set_selected(mic_values.index(mic_value) if mic_value in mic_values else 0)
+        box.append(self._form_row(tr("Microphone"), mic_dd))
+
         # Shared local folder redirected into the remote session (Desktop and
         # RemoteApp). Off by default; Home uses FreeRDP +home-drive, Custom a
         # /drive:share,<path>. Host-pool policy can still block redirection.
@@ -3307,6 +3335,20 @@ class AvdApp(Gtk.Application):
                          "to enter in your browser."))
             dc_note.add_css_class("tile-sub")
             box.append(dc_note)
+            link_check = create(Gtk.CheckButton,
+                                label=tr("Return the browser sign-in through an app link"))
+            link_check.set_active(bool(self._settings.get("_browser_app_link", False)))
+            link_check.connect("toggled", lambda c, *_: (
+                self._settings.__setitem__("_browser_app_link", c.get_active()),
+                storage.save_settings(self._settings)))
+            link_check.set_sensitive(dc_check.get_active())
+            dc_check.connect("toggled", lambda c, *_: link_check.set_sensitive(c.get_active()))
+            box.append(link_check)
+            link_note = create(Gtk.Label, xalign=0, wrap=True,
+                label=tr("Turn this on if the browser shows error AADSTS50011 after you "
+                         "sign in. Your browser asks once to open the app."))
+            link_note.add_css_class("tile-sub")
+            box.append(link_note)
 
         extra_entry = Gtk.Entry()
         bind(extra_entry, 'text', cur.get("extra_args", ""))
@@ -3342,6 +3384,7 @@ class AvdApp(Gtk.Application):
                 "sec": storage.SEC_VALUES[sec_dd.get_selected()],
                 "hotkeys": hotkeys,
                 "new_workspace": workspace_values[workspace_dd.get_selected()],
+                "microphone": mic_values[mic_dd.get_selected()],
                 "share": share_values[share_dd.get_selected()],
                 "share_path": share_path_entry.get_text().strip(),
                 "extra_args": extra_entry.get_text().strip(),
@@ -3360,6 +3403,7 @@ class AvdApp(Gtk.Application):
             if entry["scale"] == "auto" and entry["multimon"] == "auto" \
                     and entry["cert"] == "auto" and entry["sec"] == "auto" and entry["hotkeys"] == "auto" \
                     and entry["new_workspace"] == ("auto" if res else "off") \
+                    and entry["microphone"] == ("auto" if res else "on") \
                     and entry.get("user_agent", "auto") == "auto" \
                     and entry.get("remoteapp", "auto") == "auto" \
                     and entry.get("kbd", "system") == "system" \

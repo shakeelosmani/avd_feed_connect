@@ -192,12 +192,14 @@ def strip_rdp_usb_redirect(path):
     """Drop ``usbdevicestoredirect`` so the feed file cannot force raw USB
     redirection on the client.
 
-    Windows 365 Cloud PC feeds ship ``usbdevicestoredirect:s:*``. FreeRDP 3
-    acts on it by loading urbdrc, which cannot init libusb without write
-    access to /dev/bus/usb — access stock Linux withholds from unprivileged
-    users — and the failed channel kills the session at post-connect
-    (ERRCONNECT_POST_CONNECT_FAILED). No flag turns the channel off, so the
-    property goes instead; ``/usb:`` in Advanced flags remains the opt-in for
+    Windows 365 Cloud PC feeds ship ``usbdevicestoredirect:s:*``, which FreeRDP
+    3 turns into urbdrc ``device:*``: redirect every local USB device
+    automatically. Without write access to the device nodes (stock Linux
+    doesn't give unprivileged users that) the channel fails and takes the
+    session down at post-connect (ERRCONNECT_POST_CONNECT_FAILED); libusb
+    itself starts fine. Even with access, grabbing every device (keyboard,
+    webcam, fingerprint reader) is not a sane default. No flag turns the
+    channel off, so the property goes instead; ``/usb:`` in Advanced flags remains the opt-in for
     users whose USB permissions are set up. Safe to no-op on any I/O error.
     """
     try:
@@ -207,6 +209,32 @@ def strip_rdp_usb_redirect(path):
                if ln.partition(":")[0].strip().lower() != "usbdevicestoredirect"]
         if len(out) == len(lines):
             return                      # nothing to strip: leave the file as-is
+        with open(path, "w") as f:
+            f.write("\n".join(out) + "\n")
+    except OSError:
+        pass
+
+
+def set_rdp_audiocapture(path, enabled):
+    """Set ``audiocapturemode`` (1 = redirect the local microphone, 0 = don't).
+
+    AVD feeds usually ship ``audiocapturemode:i:1``, and FreeRDP loads the
+    audio-input channel from it even without ``/microphone``, so turning the
+    microphone off has to change the file. Safe to no-op on any I/O error.
+    """
+    val = 1 if enabled else 0
+    try:
+        with open(path) as f:
+            lines = f.read().splitlines()
+        out, found = [], False
+        for ln in lines:
+            if ln.partition(":")[0].strip().lower() == "audiocapturemode":
+                out.append(f"audiocapturemode:i:{val}")
+                found = True
+            else:
+                out.append(ln)
+        if not found:
+            out.append(f"audiocapturemode:i:{val}")
         with open(path, "w") as f:
             f.write("\n".join(out) + "\n")
     except OSError:
