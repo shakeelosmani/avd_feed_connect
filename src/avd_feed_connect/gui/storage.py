@@ -70,6 +70,76 @@ CLOUD_LABELS = ["Commercial (global)", "US Government (GCC High / DoD)",
                 "China (21Vianet)"]
 CLOUD_VALUES = ["commercial", "usgov", "china"]
 
+# Remote RDP keyboard layout announced to the session host (FreeRDP
+# /kbd:layout:…). App-wide Default setting only — applies to every Desktop and
+# RemoteApp. "system" leaves FreeRDP's auto-detection from the local layout
+# (no /kbd flag). Values are Windows keyboard layout IDs from
+# ``sdl-freerdp /list:kbd``. Override with AVD_KBD.
+KBD_LABELS = [
+    "System (match local)",
+    "United States - English",
+    "United States - International",
+    "United Kingdom",
+    "German",
+    "German (IBM)",
+    "Swiss German",
+    "French",
+    "Belgian French",
+    "Swiss French",
+    "Canadian French",
+    "Spanish",
+    "Latin American",
+    "Italian",
+    "Portuguese",
+    "Portuguese (Brazilian ABNT)",
+    "Dutch",
+    "Danish",
+    "Swedish",
+    "Norwegian",
+    "Finnish",
+    "Polish (Programmers)",
+    "Czech",
+    "Russian",
+    "Turkish Q",
+    "Greek",
+    "Hebrew",
+    "Arabic (101)",
+    "Japanese",
+    "Korean",
+]
+KBD_VALUES = [
+    "system",
+    "0x00000409",
+    "0x00020409",
+    "0x00000809",
+    "0x00000407",
+    "0x00010407",
+    "0x00000807",
+    "0x0000040C",
+    "0x0000080C",
+    "0x0000100C",
+    "0x00001009",
+    "0x0000040A",
+    "0x0000080A",
+    "0x00000410",
+    "0x00000816",
+    "0x00000416",
+    "0x00000413",
+    "0x00000406",
+    "0x0000041D",
+    "0x00000414",
+    "0x0000040B",
+    "0x00000415",
+    "0x00000405",
+    "0x00000419",
+    "0x0000041F",
+    "0x00000408",
+    "0x0000040D",
+    "0x00000401",
+    "0x00000411",
+    "0x00000412",
+]
+
 # User-Agent presented by the embedded sign-in webview. "auto" leaves
 # WebKitGTK's own UA, which identifies as Linux — some tenants' Conditional
 # Access policies ("require a compliant/Windows device" or "require Microsoft

@@ -177,6 +177,28 @@ def test_drive_redirect_skips_when_extra_has_drive(tmp_path, monkeypatch):
     assert "drivestoredirect:s:*" not in open(path).read()
 
 
+def test_kbd_layout_system_is_noop(monkeypatch):
+    from avd_feed_connect.rdp import kbd_layout_arg
+    monkeypatch.delenv("AVD_KBD", raising=False)
+    assert kbd_layout_arg("system") == []
+    assert kbd_layout_arg(None) == []
+    assert kbd_layout_arg("") == []
+
+
+def test_kbd_layout_setting_and_env(monkeypatch):
+    from avd_feed_connect.rdp import kbd_layout_arg
+    monkeypatch.delenv("AVD_KBD", raising=False)
+    assert kbd_layout_arg("0x00000407") == ["/kbd:layout:0x00000407"]
+    monkeypatch.setenv("AVD_KBD", "0x00000809")
+    assert kbd_layout_arg("0x00000407") == ["/kbd:layout:0x00000809"]
+
+
+def test_kbd_layout_skips_when_extra_has_kbd(monkeypatch):
+    from avd_feed_connect.rdp import kbd_layout_arg
+    monkeypatch.delenv("AVD_KBD", raising=False)
+    assert kbd_layout_arg("0x00000407", extra="/kbd:layout:0x00000409") == []
+
+
 def _rdp(tmp_path, body):
     p = tmp_path / "x.rdp"
     p.write_text(body)

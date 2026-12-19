@@ -84,7 +84,7 @@ from avd_feed_connect.rdp.resources import local_resource  # noqa: E402
 from avd_feed_connect.rdp.attempt import ConnectionAttempt  # noqa: E402
 from avd_feed_connect.rdp.launcher import (  # noqa: E402
     apply_client_hotkeys, build_display_args, drive_redirect_args,
-    resolve_share_mode, session_log_path,
+    kbd_layout_arg, resolve_share_mode, session_log_path,
     HOTKEY_MODIFIER_NAMES, HOTKEY_DEFAULTS, HOTKEY_ACTIONS, HOTKEY_KEYS)
 from avd_feed_connect.rdp.resources import (  # noqa: E402
     rdp_is_remoteapp, set_rdp_desktop_mode)
@@ -2300,6 +2300,10 @@ class AvdApp(Gtk.Application):
         share_path = self._eff_share_path(res, session)
         share_mode, share_path = resolve_share_mode(share_setting, share_path)
         argv += drive_redirect_args(path, share_mode, share_path, extra=extra)
+        # Remote keyboard layout: Default settings (or AVD_KBD). "system" leaves
+        # FreeRDP to match the local layout. Applies to Desktop and RemoteApp.
+        kbd = self._settings.get("_default", {}).get("kbd", "system")
+        argv += kbd_layout_arg(kbd, extra=extra)
         backend = workspace_backend()
         workspace_title = None
         if res.get("type") == "Desktop" and self._eff("new_workspace", res, session) == "on" \
@@ -3060,6 +3064,22 @@ class AvdApp(Gtk.Application):
         auth_note.add_css_class("tile-sub")
         box.append(auth_note)
 
+        # Remote RDP keyboard layout — Default settings only (global for every
+        # Desktop / RemoteApp). FreeRDP announces it at session create; reconnecting
+        # to an already-running host session keeps the previous layout.
+        kbd_dd = None
+        if res is None:
+            kbd_dd = create(Gtk.DropDown,
+                            model=strings([tr(label) for label in storage.KBD_LABELS]))
+            kv = cur.get("kbd", "system")
+            kbd_dd.set_selected(storage.KBD_VALUES.index(kv)
+                                if kv in storage.KBD_VALUES else 0)
+            box.append(self._form_row(tr("Keyboard layout"), kbd_dd))
+            kbd_note = create(Gtk.Label, xalign=0, wrap=True,
+                label=tr("Announced to the remote PC for every Desktop and App. System matches your local layout. Takes effect on a new session (not a reconnect to one already open)."))
+            kbd_note.add_css_class("tile-sub")
+            box.append(kbd_note)
+
         # RemoteApp (published single app) tiles can optionally open as the host's
         # full desktop — the fallback for when the app's own window doesn't appear
         # (the bundled client's RAIL rendering is limited). Only meaningful for a
@@ -3326,6 +3346,8 @@ class AvdApp(Gtk.Application):
                 "share_path": share_path_entry.get_text().strip(),
                 "extra_args": extra_entry.get_text().strip(),
             }
+            if kbd_dd is not None:   # Default settings only; global for all resources
+                entry["kbd"] = storage.KBD_VALUES[kbd_dd.get_selected()]
             if ua_dd is not None:   # Default settings only; account-wide (issue #28)
                 ua_sel = ua_dd.get_selected()
                 if ua_sel == len(storage.UA_LABELS) - 1:        # "Custom…"
@@ -3340,6 +3362,7 @@ class AvdApp(Gtk.Application):
                     and entry["new_workspace"] == ("auto" if res else "off") \
                     and entry.get("user_agent", "auto") == "auto" \
                     and entry.get("remoteapp", "auto") == "auto" \
+                    and entry.get("kbd", "system") == "system" \
                     and entry["share"] == ("auto" if res else "off") \
                     and not entry["share_path"] \
                     and not entry["extra_args"]:

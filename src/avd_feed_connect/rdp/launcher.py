@@ -155,6 +155,28 @@ def resolve_share_mode(setting=None, share_path=""):
     return None, ""
 
 
+def kbd_layout_arg(setting=None, extra=""):
+    """Return ``[/kbd:layout:…]`` for the remote keyboard, or ``[]``.
+
+    ``setting`` / ``AVD_KBD`` is ``system`` (default: FreeRDP auto-detects from
+    the local layout) or a Windows layout id / name from ``/list:kbd``. Skips
+    when Advanced flags already contain a ``/kbd`` option.
+    """
+    try:
+        tokens = shlex.split(extra or "")
+    except ValueError:
+        tokens = (extra or "").split()
+    for token in tokens:
+        head = token.lstrip("+-/").partition(":")[0].lower()
+        if head == "kbd":
+            return []
+    env = os.environ.get("AVD_KBD", "").strip()
+    value = env or (setting or "").strip() or "system"
+    if value.lower() in ("", "system", "auto", "default"):
+        return []
+    return [f"/kbd:layout:{value}"]
+
+
 def drive_redirect_args(rdp_path, mode, share_path="", extra=""):
     """Return FreeRDP argv flags for a local shared folder, or ``[]``.
 
@@ -202,6 +224,7 @@ def build_argv(sdl, path, upn):
              "/f", "/scale-desktop:200", "-multimon", "/log-level:info"]
     mode, share_path = resolve_share_mode()
     argv += drive_redirect_args(path, mode, share_path)
+    argv += kbd_layout_arg()
     return argv
 
 
