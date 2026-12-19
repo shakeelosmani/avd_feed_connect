@@ -217,6 +217,10 @@ modules:
       - -DWITH_FUSE=OFF          # FUSE clipboard file-copy; not needed, avoids fuse3 dep
       - -DWITH_MANPAGES=OFF
       - -DCHANNEL_RDPECAM_CLIENT=ON
+      # 3.35.0 adds "movie" and GStreamer camera backends, built whenever FFmpeg
+      # or GStreamer is found; the app only uses the V4L one, so keep them out.
+      - -DWITH_RDPECAM_MOVIE=OFF
+      - -DWITH_RDPECAM_GSTREAMER=OFF
       - -DCHANNEL_RDPEWA=ON              # in-session WebAuthn/FIDO2 redirection
       - -DCHANNEL_RDPEWA_CLIENT=ON
       - -DWINPR_UTILS_IMAGE_PNG=ON

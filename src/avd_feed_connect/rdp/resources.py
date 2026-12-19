@@ -192,12 +192,14 @@ def strip_rdp_usb_redirect(path):
     """Drop ``usbdevicestoredirect`` so the feed file cannot force raw USB
     redirection on the client.
 
-    Windows 365 Cloud PC feeds ship ``usbdevicestoredirect:s:*``. FreeRDP 3
-    acts on it by loading urbdrc, which cannot init libusb without write
-    access to /dev/bus/usb — access stock Linux withholds from unprivileged
-    users — and the failed channel kills the session at post-connect
-    (ERRCONNECT_POST_CONNECT_FAILED). No flag turns the channel off, so the
-    property goes instead; ``/usb:`` in Advanced flags remains the opt-in for
+    Windows 365 Cloud PC feeds ship ``usbdevicestoredirect:s:*``, which FreeRDP
+    3 turns into urbdrc ``device:*``: redirect every local USB device
+    automatically. Without write access to the device nodes (stock Linux
+    doesn't give unprivileged users that) the channel fails and takes the
+    session down at post-connect (ERRCONNECT_POST_CONNECT_FAILED); libusb
+    itself starts fine. Even with access, grabbing every device (keyboard,
+    webcam, fingerprint reader) is not a sane default. No flag turns the
+    channel off, so the property goes instead; ``/usb:`` in Advanced flags remains the opt-in for
     users whose USB permissions are set up. Safe to no-op on any I/O error.
     """
     try:
