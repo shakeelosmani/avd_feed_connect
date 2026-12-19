@@ -239,7 +239,7 @@ override it, the easiest way is right inside the app.
 
 - **Per workspace:** right-click a workspace tile → set its **Display scale**,
   **Monitors** (single / all / automatic), **Server certificate**, **Session
-  authentication**, **Shared folder**, **Client shortcuts**, and any **Advanced
+  authentication**, **Microphone**, **Shared folder**, **Client shortcuts**, and any **Advanced
   flags** — plus, on a **RemoteApp** tile only, **Open RemoteApp as**. These are
   remembered per resource, so a RemoteApp and a full Desktop can differ.
 - **Defaults for everything:** the **Settings (gear) menu → Default settings…** sets the
@@ -505,6 +505,7 @@ Both methods write the same setting.
 | `AVD_SCALE` | Force the remote scale percentage (`100`, `125`, `150`, `200`, …). Overrides the auto HiDPI detection. |
 | `AVD_MULTIMON` | Force multi-monitor on (`1`/`on`) or off (`0`/`off`). Overrides the auto monitor-count detection. |
 | `AVD_REMOTEAPP` | `desktop` opens **every** RemoteApp tile as the host's full desktop instead of the app window (the per-tile **Open RemoteApp as** setting does the same for one tile). |
+| `AVD_MIC` | `0`/`off` stops redirecting your microphone into the session, `1`/`on` forces it. Overrides the **Microphone** setting (on by default). |
 | `AVD_SHARE` | `home` redirects your home folder into the remote session; `off` disables sharing; any other value is treated as a folder path. Overrides the **Shared folder** setting. |
 | `AVD_KBD` | Remote keyboard layout FreeRDP announces to the session host (`0x00000407`, `German`, …). Overrides Default settings → **Keyboard layout**. Empty / `system` leaves FreeRDP matching the local layout. |
 | `AVD_EXTRA_ARGS` | Extra `sdl-freerdp` flags appended verbatim, e.g. `"/gfx"`, `"/network:auto"`, or your own `/multimon` / `-multimon` (which then wins over the auto choice). |

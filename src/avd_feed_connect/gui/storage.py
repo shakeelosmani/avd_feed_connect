@@ -60,6 +60,12 @@ WORKSPACE_LABELS = ["Use Default settings", "Enabled", "Disabled"]
 WORKSPACE_VALUES = ["auto", "on", "off"]
 WORKSPACE_DEFAULT_LABELS = ["Disabled", "Enabled"]
 WORKSPACE_DEFAULT_VALUES = ["off", "on"]
+# Local microphone redirected into the session (issue #85). On by default, as
+# before; Off also overrides a feed's audiocapturemode:i:1. Env: AVD_MIC.
+MIC_LABELS = ["Use Default settings", "Enabled", "Disabled"]
+MIC_VALUES = ["auto", "on", "off"]
+MIC_DEFAULT_LABELS = ["Enabled", "Disabled"]
+MIC_DEFAULT_VALUES = ["on", "off"]
 
 # Azure cloud the feed and Entra sign-in target. Surfaced in Default settings
 # so sovereign-cloud users no longer need the AVD_CLOUD env override (issue #69;

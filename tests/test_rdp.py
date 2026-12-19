@@ -459,3 +459,41 @@ def test_rdp_property_reads_value_and_missing(tmp_path):
     assert rdp_property(str(p), "USE MULTIMON") == "1"      # case-insensitive
     assert rdp_property(str(p), "missing") is None
     assert rdp_property(str(tmp_path / "nope.rdp"), "full address") is None
+
+
+def test_microphone_on_by_default(tmp_path, monkeypatch):
+    from avd_feed_connect.rdp.launcher import microphone_args
+    monkeypatch.delenv("AVD_MIC", raising=False)
+    path = _rdp(tmp_path, "full address:s:h\naudiocapturemode:i:1\n")
+    assert microphone_args(path) == ["/microphone"]
+    assert microphone_args(path, "on") == ["/microphone"]
+    assert "audiocapturemode:i:1" in open(path).read().splitlines()
+
+
+def test_microphone_off_overrides_feed(tmp_path, monkeypatch):
+    from avd_feed_connect.rdp.launcher import microphone_args
+    monkeypatch.delenv("AVD_MIC", raising=False)
+    path = _rdp(tmp_path, "full address:s:h\naudiocapturemode:i:1\nusername:s:u\n")
+    assert microphone_args(path, "off") == []
+    lines = open(path).read().splitlines()
+    assert "audiocapturemode:i:0" in lines and "audiocapturemode:i:1" not in lines
+    assert "username:s:u" in lines
+
+
+def test_microphone_off_adds_missing_property(tmp_path, monkeypatch):
+    from avd_feed_connect.rdp.launcher import microphone_args
+    monkeypatch.delenv("AVD_MIC", raising=False)
+    path = _rdp(tmp_path, "full address:s:h\n")
+    assert microphone_args(path, "off") == []
+    assert "audiocapturemode:i:0" in open(path).read().splitlines()
+
+
+def test_microphone_env_and_extra_flags(tmp_path, monkeypatch):
+    from avd_feed_connect.rdp.launcher import microphone_args
+    path = _rdp(tmp_path, "full address:s:h\naudiocapturemode:i:1\n")
+    monkeypatch.setenv("AVD_MIC", "0")
+    assert microphone_args(path, "on") == []
+    monkeypatch.setenv("AVD_MIC", "on")
+    assert microphone_args(path, "off") == ["/microphone"]
+    monkeypatch.delenv("AVD_MIC")
+    assert microphone_args(path, "off", extra="/microphone:sys:pulse") == []
