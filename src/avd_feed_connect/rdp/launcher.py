@@ -247,8 +247,11 @@ def build_argv(sdl, path, upn):
     # off for host pools whose session-host certs rotate.
     cert_flag = "/cert:ignore" if os.environ.get("AVD_CERT", "").strip().lower() \
         == "ignore" else "/cert:tofu"
+    # FreeRDP 3.35 shows its own "connection is being established" window by
+    # default; the app already shows connection state and a cancel button.
     argv += ["/sound:sys:pulse", cert_flag,
-             "/f", "/scale-desktop:200", "-multimon", "/log-level:info"]
+             "/f", "/scale-desktop:200", "-multimon", "/log-level:info",
+             "-sdl-connection-dialog"]
     argv += microphone_args(path)
     mode, share_path = resolve_share_mode()
     argv += drive_redirect_args(path, mode, share_path)
