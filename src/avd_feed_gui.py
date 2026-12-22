@@ -101,7 +101,7 @@ from avd_feed_connect.auth.tokens import TokenStore  # noqa: E402
 from avd_feed_connect.gui.session import AccountSession  # noqa: E402
 
 APP_NAME = "AVD Feed + Connect Linux"
-APP_VERSION = "0.15.1"
+APP_VERSION = "0.15.2"
 # LOCAL_PROFILE_ID (the synthetic account for user-opened .rdp files, issue #17)
 # is imported from avd_feed_connect.accounts, its single source of truth.
 
@@ -2248,6 +2248,9 @@ class AvdApp(Gtk.Application):
         apply_client_hotkeys(self._eff("hotkeys", res, session))
         argv += ["/sound:sys:pulse", cert_flag,
                  f"/scale-desktop:{scale}", "/log-level:info",
+                 # FreeRDP 3.35 shows its own connection window by default; the
+                 # app already shows connection state and a cancel button.
+                 "-sdl-connection-dialog",
                  # bandwidth/quality + resilience + keepalive:
                  "+compression", "+fonts",
                  "+auto-reconnect", "/auto-reconnect-max-retries:10",

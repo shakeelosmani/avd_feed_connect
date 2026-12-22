@@ -60,6 +60,15 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.15.2" date="2026-12-22">
+      <description>
+        <ul>
+          <li>Removes the large "The connection is being established" window
+          when connecting from the app. 0.15.1 only removed it for the
+          command-line tool.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.15.1" date="2026-12-22">
       <description>
         <ul>
