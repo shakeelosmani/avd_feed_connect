@@ -497,3 +497,8 @@ def test_microphone_env_and_extra_flags(tmp_path, monkeypatch):
     assert microphone_args(path, "off") == ["/microphone"]
     monkeypatch.delenv("AVD_MIC")
     assert microphone_args(path, "off", extra="/microphone:sys:pulse") == []
+
+
+def test_freerdp_connection_dialog_is_turned_off(tmp_path):
+    argv = build_argv("sdl-freerdp", _rdp(tmp_path, "enablerdsaadauth:i:1\n"), "")
+    assert "-sdl-connection-dialog" in argv
