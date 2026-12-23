@@ -159,11 +159,18 @@ flatpak install --user avd_feed_connect.flatpak
 ### Build it yourself
 
 ```bash
-flatpak install flathub org.gnome.Platform//51 org.gnome.Sdk//51 org.flatpak.Builder
-flatpak run org.flatpak.Builder --user --install --force-clean build-dir \
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.flatpak.Builder
+flatpak run org.flatpak.Builder --user --install-deps-from=flathub --install --force-clean build-dir \
   io.github.shakeelosmani.avd_feed_connect.yml
 flatpak run io.github.shakeelosmani.avd_feed_connect
 ```
+
+Flatpak Builder installs the GNOME 51 runtime, SDK and Rust and LLVM extensions
+from Flathub using the branches selected by the manifest. When updating
+the Teams plugin, check its locked `webrtc-sys-build` release tag and verify
+both Linux ZIPs against the manifest's SHA-256 hashes. Keep `cbindgen` at an
+exact version with `--locked` so it uses its published dependency lockfile.
 
 > **Building your own code changes?** The manifest above pins the app module to a
 > published commit (a `type: git` source), so it builds the *released* code, not
@@ -185,7 +192,7 @@ flatpak run io.github.shakeelosmani.avd_feed_connect
 >         path: .
 > ```
 >
-> then `flatpak run org.flatpak.Builder --user --install --force-clean build-dir local.yml`.
+> then run the same build commands above with `local.yml` as the manifest.
 > Keep the copy at the repo root (so the `patches/…` paths still resolve) and
 > don't commit it. For quick GUI/CLI iteration without a Flatpak rebuild, run it
 > unpackaged (below).
