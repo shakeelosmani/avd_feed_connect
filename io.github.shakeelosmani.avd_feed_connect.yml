@@ -7,8 +7,8 @@
 #     call FREEZES the whole session.
 #   * the camera-redirection channel (-DCHANNEL_RDPECAM_CLIENT=ON).
 #
-# Builds and runs on GNOME 51; every source is pinned to a commit for
-# reproducibility.
+# Builds and runs on GNOME 51. Git sources are pinned by commit and archives
+# by SHA-256.
 app-id: io.github.shakeelosmani.avd_feed_connect
 runtime: org.gnome.Platform
 runtime-version: '51'
@@ -297,9 +297,8 @@ modules:
   # connect time with /dvc:teams-redir when the app's "Optimize Teams calls"
   # (beta) setting is on; inert otherwise. Built against the FreeRDP above and
   # installed into its plugin dir. Network is enabled for THIS module only
-  # (Cargo crates, cbindgen, and the ~150 MB LiveKit libwebrtc prebuilt it
-  # downloads); this bundle is self-distributed, not Flathub, so that is
-  # allowed. The add-in and its SDL3 video helper link the bundled FreeRDP and
+  # (Cargo crates and cbindgen). Flatpak Builder verifies the LiveKit archive
+  # before extraction. The add-in and its SDL3 video helper link FreeRDP and
   # SDL3; nothing from the Rust/LLVM SDK extensions ships in the app.
   - name: teams-redir
     buildsystem: simple
@@ -309,7 +308,15 @@ modules:
         - --share=network
       env:
         CARGO_HOME: /run/build/teams-redir/.cargo
+        LK_CUSTOM_WEBRTC: /run/build/teams-redir/webrtc
     build-commands:
+      # webrtc-sys falls back to its own downloader if the directory is absent.
+      - |
+        if [ ! -f "$LK_CUSTOM_WEBRTC/lib/libwebrtc.a" ]; then
+          echo "Missing verified LiveKit WebRTC archive for $FLATPAK_ARCH" >&2
+          exit 1
+        fi
+        chmod -R u+rwX "$LK_CUSTOM_WEBRTC"
       - cargo install cbindgen --root /run/build/teams-redir/.tools
       # Glob the LLVM SDK extension's actual mount dir (llvm22 here) rather than
       # hardcoding it, so the exact path can't break the build. clang 22 builds
@@ -329,6 +336,17 @@ modules:
       - type: git
         url: https://github.com/vchegwidden/freerdp-teams-redir.git
         commit: 54051fdc5e8640dfdcb0a63c974936bc1025c6f9
+      # Match the tag in the plugin's locked webrtc-sys-build crate.
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/livekit/rust-sdks/releases/download/webrtc-a545de4/webrtc-linux-x64-release.zip
+        sha256: 2ece73b9a72a2cacd73d0c62ac3a414e202f37885c3c8f49dddb43c1443ac0bd
+        dest: webrtc
+      - type: archive
+        only-arches: [aarch64]
+        url: https://github.com/livekit/rust-sdks/releases/download/webrtc-a545de4/webrtc-linux-arm64-release.zip
+        sha256: e87dff71422c5cb1470f6cf00ecc4ad6964e746c5039831b7206b946b5d13c5f
+        dest: webrtc
 
   # ---- the app itself ----------------------------------------------------
   - name: avd-feed-connect
