@@ -317,7 +317,7 @@ modules:
           exit 1
         fi
         chmod -R u+rwX "$LK_CUSTOM_WEBRTC"
-      - cargo install cbindgen --root /run/build/teams-redir/.tools
+      - cargo install cbindgen --version '=0.29.4' --locked --root /run/build/teams-redir/.tools
       # Glob the LLVM SDK extension's actual mount dir (llvm22 here) rather than
       # hardcoding it, so the exact path can't break the build. clang 22 builds
       # the vendored libwebrtc (its libc++ needs clang >= 21). Built against the
