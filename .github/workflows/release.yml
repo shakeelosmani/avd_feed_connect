@@ -17,6 +17,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container:
+      # Dependabot doesn't track this image; bump the digest manually, e.g.
+      # docker buildx imagetools inspect ghcr.io/flathub-infra/flatpak-github-actions:gnome-49
       image: ghcr.io/flathub-infra/flatpak-github-actions@sha256:a9a113bfa37d9b78936fa08008dd32a32b70f087ad2b9d8da0bd682fbf3f70cf # gnome-49
       options: --privileged
     steps:
