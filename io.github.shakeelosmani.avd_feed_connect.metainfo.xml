@@ -60,6 +60,24 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.16.0" date="2026-12-27">
+      <description>
+        <ul>
+          <li>On battery, an open session no longer keeps the laptop awake: your
+          desktop's own idle dim, lock and suspend settings apply. On mains power
+          the session still keeps the desktop from going idle. Plugging in or
+          unplugging the charger takes effect within about 15 seconds, without
+          reconnecting.</li>
+          <li>On battery, a video or call in the session with no local mouse or
+          keyboard input counts as idle, so the laptop can suspend during it.
+          Add -sdl-allow-screensaver to Advanced flags to keep the old
+          behaviour.</li>
+          <li>Closing the app window while a session is open now hides it
+          instead of quitting. The app quits when the last session ends, and
+          opening it again shows the window.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.15.3" date="2026-12-25">
       <description>
         <ul>
