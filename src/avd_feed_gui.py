@@ -201,7 +201,9 @@ class AvdApp(Gtk.Application):
             uninhibit=self.uninhibit,
             run_on_main=GLib.idle_add,
             add_timer=GLib.timeout_add_seconds,
-            remove_timer=GLib.source_remove)
+            remove_timer=GLib.source_remove,
+            on_empty=self._on_sessions_closed)
+        self._hidden_for_sessions = False  # window closed while a session was open
         self.connect("shutdown", lambda _app: self._idle.release())
 
     def _set_language(self, preference):
@@ -301,6 +303,7 @@ class AvdApp(Gtk.Application):
 
     def do_activate(self):
         if self.win:
+            self._hidden_for_sessions = False
             self.win.present()
             return
         self._build_ui()
@@ -2905,7 +2908,18 @@ class AvdApp(Gtk.Application):
         if self._settings.get("_close_to_tray") and self._tray and self._tray.available:
             win.set_visible(False)
             return True
+        # A session is open: keep running hidden so it keeps its idle handling
+        # on mains power (sdl-freerdp leaves that to the app), and quit when the
+        # last session ends. Opening the app again shows the window.
+        if self._idle.running:
+            win.set_visible(False)
+            self._hidden_for_sessions = True
+            return True
         return False
+
+    def _on_sessions_closed(self):
+        if self._hidden_for_sessions and self.win and not self.win.get_visible():
+            self.quit()
 
     def _start_hidden_timeout(self):
         # Started in the tray, but no tray host took the icon: show the window.

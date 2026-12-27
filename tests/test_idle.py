@@ -116,3 +116,16 @@ def test_release_drops_everything():
     h.guard.session_started("b")
     h.guard.release()
     assert not h.held and not h.timers
+
+
+def test_on_empty_runs_when_the_last_session_ends():
+    h = Harness()
+    calls = []
+    h.guard._on_empty = lambda: calls.append(1)
+    h.guard.session_started("a")
+    h.guard.session_started("b")
+    assert h.guard.running
+    h.guard.session_ended("a")
+    assert calls == []
+    h.guard.session_ended("b")
+    assert calls == [1] and not h.guard.running

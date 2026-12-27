@@ -19,11 +19,12 @@ CHECK_SECONDS = 15
 
 class IdleInhibitor:
     def __init__(self, inhibit, uninhibit, run_on_main, add_timer, remove_timer,
-                 on_ac=on_ac_power, interval=CHECK_SECONDS):
+                 on_ac=on_ac_power, interval=CHECK_SECONDS, on_empty=None):
         """``inhibit()`` returns a cookie (0 or None on failure);
         ``uninhibit(cookie)`` releases it. ``run_on_main(fn)`` runs ``fn`` on
         the GTK main thread. ``add_timer(seconds, fn)`` repeats ``fn`` while it
-        returns True and returns an id for ``remove_timer(id)``."""
+        returns True and returns an id for ``remove_timer(id)``. ``on_empty()``
+        runs on the main thread when the last session ends."""
         self._inhibit = inhibit
         self._uninhibit = uninhibit
         self._run_on_main = run_on_main
@@ -31,6 +32,7 @@ class IdleInhibitor:
         self._remove_timer = remove_timer
         self._on_ac = on_ac
         self._interval = interval
+        self._on_empty = on_empty
         self._lock = threading.Lock()
         self._sessions = {}   # key -> callable returning False once the session is gone
         self._cookie = None   # main thread only
@@ -39,6 +41,12 @@ class IdleInhibitor:
     @property
     def inhibited(self):
         return bool(self._cookie)
+
+    @property
+    def running(self):
+        """Whether any counted session is still open."""
+        with self._lock:
+            return bool(self._sessions)
 
     def session_started(self, key, alive=None):
         """Count a running session. Safe from any thread. ``alive`` lets the
@@ -87,6 +95,8 @@ class IdleInhibitor:
             timer, self._timer = self._timer, None
             if not _from_timer:   # a firing timer ends itself by returning False
                 self._remove_timer(timer)
+            if self._on_empty:
+                self._on_empty()
         return False
 
     def _tick(self):
