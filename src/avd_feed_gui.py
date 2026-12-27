@@ -193,7 +193,10 @@ class AvdApp(Gtk.Application):
         # Keeps the desktop from going idle while a session is open, on mains
         # power only (sessions run with +sdl-allow-screensaver; see gui/idle.py).
         self._idle = IdleInhibitor(
-            inhibit=lambda: self.inhibit(self.win, Gtk.ApplicationInhibitFlags.IDLE,
+            # No window: with one, GTK on Wayland ties the inhibitor to that
+            # window's surface, which stops counting once the window is hidden
+            # behind the full-screen session. Without, it goes through the portal.
+            inhibit=lambda: self.inhibit(None, Gtk.ApplicationInhibitFlags.IDLE,
                                          tr("Remote desktop session open")),
             uninhibit=self.uninhibit,
             run_on_main=GLib.idle_add,
