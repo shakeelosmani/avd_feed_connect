@@ -84,7 +84,7 @@ from avd_feed_connect.rdp.resources import local_resource  # noqa: E402
 from avd_feed_connect.rdp.attempt import ConnectionAttempt  # noqa: E402
 from avd_feed_connect.rdp.launcher import (  # noqa: E402
     apply_client_hotkeys, build_display_args, drive_redirect_args,
-    kbd_layout_arg, microphone_args, resolve_share_mode, session_log_path,
+    kbd_layout_arg, microphone_args, resolve_share_mode, screensaver_args, session_log_path,
     HOTKEY_MODIFIER_NAMES, HOTKEY_DEFAULTS, HOTKEY_ACTIONS, HOTKEY_KEYS)
 from avd_feed_connect.rdp.resources import (  # noqa: E402
     rdp_is_remoteapp, set_rdp_desktop_mode)
@@ -94,6 +94,7 @@ from avd_feed_connect.gui.theme import CSS_BASE, PALETTE_DARK, PALETTE_LIGHT  # 
 from avd_feed_connect.gui.demo import demo_resources  # noqa: E402
 from avd_feed_connect.gui import storage, tray_menu, x11focus  # noqa: E402
 from avd_feed_connect.gui.tray import TrayIcon  # noqa: E402
+from avd_feed_connect.gui.idle import IdleInhibitor  # noqa: E402
 
 from avd_feed_connect.accounts import (  # noqa: E402
     ProfileRegistry, profile_dir, claims_from_token, LOCAL_PROFILE_ID)
@@ -101,7 +102,7 @@ from avd_feed_connect.auth.tokens import TokenStore  # noqa: E402
 from avd_feed_connect.gui.session import AccountSession  # noqa: E402
 
 APP_NAME = "AVD Feed + Connect Linux"
-APP_VERSION = "0.15.3"
+APP_VERSION = "0.16.0"
 # LOCAL_PROFILE_ID (the synthetic account for user-opened .rdp files, issue #17)
 # is imported from avd_feed_connect.accounts, its single source of truth.
 
@@ -189,6 +190,21 @@ class AvdApp(Gtk.Application):
         self._sessions = {}           # (account id, resource id) → connection state
         self._tray_toggles = []       # settings-menu tray options (need a tray host)
         self._start_hidden_source = 0  # timeout giving up on "start in the tray"
+        # Keeps the desktop from going idle while a session is open, on mains
+        # power only (sessions run with +sdl-allow-screensaver; see gui/idle.py).
+        self._idle = IdleInhibitor(
+            # No window: with one, GTK on Wayland ties the inhibitor to that
+            # window's surface, which stops counting once the window is hidden
+            # behind the full-screen session. Without, it goes through the portal.
+            inhibit=lambda: self.inhibit(None, Gtk.ApplicationInhibitFlags.IDLE,
+                                         tr("Remote desktop session open")),
+            uninhibit=self.uninhibit,
+            run_on_main=GLib.idle_add,
+            add_timer=GLib.timeout_add_seconds,
+            remove_timer=GLib.source_remove,
+            on_empty=self._on_sessions_closed)
+        self._hidden_for_sessions = False  # window closed while a session was open
+        self.connect("shutdown", lambda _app: self._idle.release())
 
     def _set_language(self, preference):
         self._changing_language = True
@@ -287,6 +303,7 @@ class AvdApp(Gtk.Application):
 
     def do_activate(self):
         if self.win:
+            self._hidden_for_sessions = False
             self.win.present()
             return
         self._build_ui()
@@ -2258,6 +2275,12 @@ class AvdApp(Gtk.Application):
                  # session (which would otherwise force a reconnect + token re-mint)
                  "/prevent-session-lock:120"]
         argv += microphone_args(path, self._eff("microphone", res, session), extra=extra)
+        # The app, not sdl-freerdp, decides whether the desktop may go idle: on
+        # battery it may, on mains power it may not (self._idle). A RemoteApp
+        # keeps FreeRDP's own default, which already lets the desktop idle.
+        idle_managed = not rdp_is_remoteapp(path) and bool(screensaver_args(extra))
+        if idle_managed:
+            argv += screensaver_args(extra)
         if teams_redir:
             argv.append("/dvc:teams-redir")
         mm = os.environ.get("AVD_MULTIMON", "").strip().lower()
@@ -2374,6 +2397,8 @@ class AvdApp(Gtk.Application):
             attempt.cancel()
             os.close(master)
             return
+        if idle_managed:
+            self._idle.session_started(proc, alive=lambda: proc.poll() is None)
         GLib.idle_add(self._tray_refresh)    # Focus/Disconnect now apply
         self._set_status(tr("Launched {resource}").format(resource=res['title']), session, attempt=attempt)
         self._watch_session(child, res, proc, master, logpath, session, attempt)
@@ -2430,6 +2455,7 @@ class AvdApp(Gtk.Application):
                 os.close(master)
             except OSError:
                 pass
+            self._idle.session_ended(proc)
         if attempt is not None and attempt.close_auth:
             def close_pending_auth():
                 if attempt.close_auth:
@@ -2882,7 +2908,18 @@ class AvdApp(Gtk.Application):
         if self._settings.get("_close_to_tray") and self._tray and self._tray.available:
             win.set_visible(False)
             return True
+        # A session is open: keep running hidden so it keeps its idle handling
+        # on mains power (sdl-freerdp leaves that to the app), and quit when the
+        # last session ends. Opening the app again shows the window.
+        if self._idle.running:
+            win.set_visible(False)
+            self._hidden_for_sessions = True
+            return True
         return False
+
+    def _on_sessions_closed(self):
+        if self._hidden_for_sessions and self.win and not self.win.get_visible():
+            self.quit()
 
     def _start_hidden_timeout(self):
         # Started in the tray, but no tray host took the icon: show the window.

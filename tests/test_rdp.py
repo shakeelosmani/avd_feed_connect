@@ -502,3 +502,11 @@ def test_microphone_env_and_extra_flags(tmp_path, monkeypatch):
 def test_freerdp_connection_dialog_is_turned_off(tmp_path):
     argv = build_argv("sdl-freerdp", _rdp(tmp_path, "enablerdsaadauth:i:1\n"), "")
     assert "-sdl-connection-dialog" in argv
+
+
+def test_screensaver_args_allows_idle_unless_user_set_it():
+    from avd_feed_connect.rdp.launcher import screensaver_args
+    assert screensaver_args("") == ["+sdl-allow-screensaver"]
+    assert screensaver_args("/gfx /multimon") == ["+sdl-allow-screensaver"]
+    assert screensaver_args("-sdl-allow-screensaver") == []
+    assert screensaver_args("/gfx +sdl-allow-screensaver") == []

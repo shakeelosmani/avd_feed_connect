@@ -204,6 +204,24 @@ def microphone_args(rdp_path, setting=None, extra=""):
     return []
 
 
+def screensaver_args(extra=""):
+    """Return ``["+sdl-allow-screensaver"]``, or ``[]`` when the Advanced flags
+    already set ``sdl-allow-screensaver`` either way (the user's choice wins).
+
+    Without it, sdl-freerdp keeps the desktop from going idle for the whole
+    session. The GUI holds its own idle inhibitor instead, only on mains power
+    (:mod:`avd_feed_connect.gui.idle`).
+    """
+    try:
+        tokens = shlex.split(extra or "")
+    except ValueError:
+        tokens = (extra or "").split()
+    if any(t.lstrip("+-/").partition(":")[0].lower() == "sdl-allow-screensaver"
+           for t in tokens):
+        return []
+    return ["+sdl-allow-screensaver"]
+
+
 def drive_redirect_args(rdp_path, mode, share_path="", extra=""):
     """Return FreeRDP argv flags for a local shared folder, or ``[]``.
 
