@@ -123,6 +123,14 @@ The Flatpak builds FreeRDP from upstream `master` with **camera redirection**
 Automatic reconnect and a gateway keepalive are on by default so brief network
 blips and idle timeouts don't drop the session.
 
+While a session is open, the app keeps your desktop from going idle only on
+mains power. On battery, your desktop's own idle dim, lock and suspend settings
+apply. Plugging in or unplugging the charger takes effect within about 15
+seconds, without reconnecting. On battery, a video or call in the session with
+no local mouse or keyboard input counts as idle. To keep FreeRDP's own idle
+block for the whole session instead, add `-sdl-allow-screensaver` to Advanced
+flags.
+
 It also includes the **PulseAudio hot-unplug + rdpsnd busy-loop fixes**
 ([FreeRDP#13334](https://github.com/FreeRDP/FreeRDP/pull/13334), now merged
 upstream) — without them, changing the audio device mid-call (e.g. plugging
