@@ -44,8 +44,11 @@ drives a bundled, hardened FreeRDP for the actual connection.
 
 Token refresh is the standard OAuth2 `refresh_token` grant (offline_access);
 the app renews the access token silently before it expires. The refresh token
-is stored in your **login keyring** (via libsecret), encrypted at rest. If no
-keyring is available (some minimal or tiling desktops don't run one), the app
+is stored encrypted at rest through libsecret. In the Flatpak that is a keyring
+file in the app's own data directory, encrypted with a key from your desktop's
+Secret portal; if that fails, the app uses your desktop's Secret Service
+(GNOME Keyring, KWallet, KeePassXC) directly. If neither works (some minimal or
+tiling desktops don't run one), the app
 falls back to a file only your user can read (`token-cache.json`, mode `0600`),
 which is **not encrypted**, and says so in a notice. Once a keyring is available
 the token moves into it and the file is deleted. The embedded sign-in keeps
