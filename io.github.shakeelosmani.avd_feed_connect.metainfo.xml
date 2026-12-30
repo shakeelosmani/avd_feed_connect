@@ -60,6 +60,16 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.16.1" date="2026-12-30">
+      <description>
+        <ul>
+          <li>Your sign-in is now stored in the desktop's Secret Service, such
+          as KeePassXC, when the Secret portal does not work. Before, it was
+          saved in an unencrypted file.</li>
+          <li>Keyring errors are now logged.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.16.0" date="2026-12-27">
       <description>
         <ul>
